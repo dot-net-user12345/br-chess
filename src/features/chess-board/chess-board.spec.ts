@@ -82,7 +82,7 @@ describe('ChessBoard arrow numbers', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('svg text'),
     ) as SVGTextElement[];
     expect(texts.map((t) => t.textContent?.trim())).toEqual(['1', '123']);
-    // Dark digits on yellow, white on the default purple.
+    // Dark digits on yellow, white on the default pink.
     expect(texts[0].getAttribute('fill')).toBe('#1f1f1f');
     expect(texts[1].getAttribute('fill')).toBe('#ffffff');
     expect(Number(texts[1].getAttribute('font-size'))).toBeLessThan(

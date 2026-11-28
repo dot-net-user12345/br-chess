@@ -78,12 +78,12 @@ describe('board drawing', () => {
     expect(toggleArrow(yellow, 'g1', 'f3', 'yellow').arrows).toEqual([]);
   });
 
-  it('keeps default purple marks in their original, color-free form', () => {
-    const purple = toggleArrow(toggleSquare(EMPTY_DRAWING, 'e4'), 'g1', 'f3');
-    expect(purple).toEqual({ squares: ['e4'], arrows: [{ from: 'g1', to: 'f3' }] });
+  it('keeps default pink marks in their original, color-free form', () => {
+    const pink = toggleArrow(toggleSquare(EMPTY_DRAWING, 'e4'), 'g1', 'f3');
+    expect(pink).toEqual({ squares: ['e4'], arrows: [{ from: 'g1', to: 'f3' }] });
     // So images rendered before colors existed keep their key.
-    expect(drawingKey(purple)).toBe('e4/g1f3');
-    expect(drawingKey(toggleSquare(purple, 'e4', 'green'))).toBe('e4:green/g1f3');
+    expect(drawingKey(pink)).toBe('e4/g1f3');
+    expect(drawingKey(toggleSquare(pink, 'e4', 'green'))).toBe('e4:green/g1f3');
   });
 
   it('marks a square with an X, keeping it apart from a tinted one', () => {
@@ -106,7 +106,7 @@ describe('board drawing', () => {
     expect(cleared.squareMarks).toBeUndefined();
 
     // An X keys apart from a tint, so each renders its own image.
-    expect(drawingKey(toggleSquare(EMPTY_DRAWING, 'e4', 'purple', 'cross'))).toBe('e4~cross/');
+    expect(drawingKey(toggleSquare(EMPTY_DRAWING, 'e4', 'pink', 'cross'))).toBe('e4~cross/');
     expect(drawingKey(toggleSquare(EMPTY_DRAWING, 'e4', 'red', 'cross'))).toBe('e4:red~cross/');
   });
 
@@ -129,14 +129,14 @@ describe('board drawing', () => {
   });
 
   it('puts a number on a solid arrow only, keeping its digits', () => {
-    const one = toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'purple', 'solid', '1');
+    const one = toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'pink', 'solid', '1');
     expect(one.arrows).toEqual([{ from: 'g1', to: 'f3', label: '1' }]);
     expect(drawingKey(one)).toBe('/g1f3#1');
 
     // Another number redraws the arrow; the same one again removes it.
-    const two = toggleArrow(one, 'g1', 'f3', 'purple', 'solid', '2');
+    const two = toggleArrow(one, 'g1', 'f3', 'pink', 'solid', '2');
     expect(two.arrows).toEqual([{ from: 'g1', to: 'f3', label: '2' }]);
-    expect(toggleArrow(two, 'g1', 'f3', 'purple', 'solid', '2').arrows).toEqual([]);
+    expect(toggleArrow(two, 'g1', 'f3', 'pink', 'solid', '2').arrows).toEqual([]);
 
     // A dashed link takes no number, and only digits are kept, three at most.
     expect(toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'red', 'dashed', '4').arrows[0].label).toBeUndefined();
@@ -159,7 +159,7 @@ describe('board drawing', () => {
     expect(toggleArrow(dashed, 'g1', 'f3', 'red', 'dashed').arrows).toEqual([]);
 
     // A dashed link keys apart from the arrow, so each renders its own image.
-    expect(drawingKey(toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'purple', 'dashed'))).toBe(
+    expect(drawingKey(toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'pink', 'dashed'))).toBe(
       '/g1f3~dashed',
     );
     expect(drawingKey(solid)).toBe('/g1f3:red');

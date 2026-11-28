@@ -4,10 +4,10 @@ import { BoardOrientation } from './chess-models';
  * The colors a user can draw with. Orange is deliberately absent: it's the
  * move arrow's color, so a drawn arrow could be mistaken for the move itself.
  */
-export type DrawingColor = 'purple' | 'green' | 'red' | 'blue' | 'yellow' | 'grey';
+export type DrawingColor = 'pink' | 'green' | 'red' | 'blue' | 'yellow' | 'grey';
 
 /** The color a mark has when none is recorded — every mark drawn before colors existed. */
-export const DEFAULT_DRAWING_COLOR: DrawingColor = 'purple';
+export const DEFAULT_DRAWING_COLOR: DrawingColor = 'pink';
 
 /**
  * Each drawing color's name and its shades, shared by the live board and the
@@ -19,10 +19,10 @@ export const DRAWING_COLORS: Readonly<
     { readonly label: string; readonly arrow: string; readonly fill: string; readonly text: string }
   >
 > = {
-  purple: {
-    label: 'Purple',
-    arrow: 'rgba(123, 31, 162, 0.85)',
-    fill: 'rgba(123, 31, 162, 0.55)',
+  pink: {
+    label: 'Pink',
+    arrow: 'rgba(233, 30, 99, 0.85)',
+    fill: 'rgba(236, 64, 122, 0.55)',
     text: '#ffffff',
   },
   green: {
@@ -50,7 +50,7 @@ export const DRAWING_COLORS: Readonly<
 };
 
 export const DRAWING_COLOR_ORDER: readonly DrawingColor[] = [
-  'purple',
+  'pink',
   'green',
   'red',
   'blue',
@@ -144,7 +144,7 @@ export function squareMarkKind(mark: SquareMark): SquareMarkKind {
 export interface BoardArrow {
   readonly from: string;
   readonly to: string;
-  /** Absent for the default purple. */
+  /** Absent for the default pink. */
   readonly color?: DrawingColor;
   /** Absent for the default solid shaft. */
   readonly style?: ArrowStyle;
@@ -170,7 +170,7 @@ export interface BoardDrawing {
   /** Every marked square, whether it's tinted or crossed with an X. */
   readonly squares: readonly string[];
   readonly arrows: readonly BoardArrow[];
-  /** Each colored square's color, where it isn't the default purple. */
+  /** Each colored square's color, where it isn't the default pink. */
   readonly squareColors?: Readonly<Record<string, DrawingColor>>;
   /** Each marked square's mark, where it isn't the default fill. */
   readonly squareMarks?: Readonly<Record<string, SquareMark>>;

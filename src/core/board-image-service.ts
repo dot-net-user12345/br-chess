@@ -111,8 +111,9 @@ export class BoardImageService {
       (drawn ? `|draw:${drawn}` : '') +
       // Bumped whenever the render itself changes, so already-uploaded images at
       // the old appearance are re-rendered instead of reused. v4: the dashed
-      // line lost its arrowhead for a ringed point at each end.
-      '|v4-line-ends';
+      // line lost its arrowhead for a ringed point at each end; v5: the default
+      // drawing color went from purple to pink.
+      '|v5-pink-drawings';
     const existing = this.urlByKey.get(key);
     if (existing) {
       return existing;
