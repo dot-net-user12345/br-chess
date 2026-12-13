@@ -19,6 +19,8 @@ describe('PositionFilterDialog', () => {
     fixture.detectChanges();
     const dialog = fixture.componentInstance as unknown as {
       choose(piece: PieceCode | 'x'): void;
+      typingColor: { set(color: 'white' | 'black'): void };
+      target(): string | null;
       activate(square: string): void;
       clear(): void;
       apply(): void;
@@ -70,5 +72,34 @@ describe('PositionFilterDialog', () => {
     dialog.clear();
     dialog.apply();
     expect(close).toHaveBeenCalledWith({});
+  });
+
+  it('picks pieces by letter, in either case, for the last square and those selected after', () => {
+    const { fixture, dialog, close, square } = setup();
+    const type = (key: string) =>
+      square(dialog.target() ?? 'a1').dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+    // Select a square, then type its piece.
+    dialog.activate('e4');
+    type('N');
+    fixture.detectChanges();
+    expect(square('e4').getAttribute('aria-label')).toBe('e4, white knight, selected');
+    // Squares selected after take the last letter typed.
+    dialog.activate('c3');
+    expect(dialog.summary()).toContain('White knight on c3');
+
+    // Black's color comes from the choice, not the case; a letter replaces the piece.
+    dialog.typingColor.set('black');
+    type('q');
+    // The arrow keys move the selection as the board is seen.
+    type('ArrowUp');
+    expect(dialog.target()).toBe('c4');
+    type('X');
+    type('ArrowRight');
+    type('k');
+    type('Delete');
+    dialog.apply();
+    expect(close).toHaveBeenCalledWith({ e4: 'N', c3: 'q', c4: 'x' });
   });
 });

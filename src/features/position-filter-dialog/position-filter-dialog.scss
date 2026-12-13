@@ -69,11 +69,23 @@
       background-color: #f0d9b5;
     }
 
+    // The square last selected, which a typed letter goes on: a ring in the primary color.
+    &--target {
+      box-shadow: inset 0 0 0 4px var(--mat-sys-primary);
+    }
+
     // A dark ring inside a light one, so focus shows on either square color.
     &:focus-visible {
       outline: 3px solid #000;
       outline-offset: -3px;
       box-shadow: inset 0 0 0 6px #fff;
+    }
+
+    // Focused and targeted: the focus rings, with the target ring inside them.
+    &--target:focus-visible {
+      box-shadow:
+        inset 0 0 0 6px #fff,
+        inset 0 0 0 10px var(--mat-sys-primary);
     }
   }
 
@@ -102,6 +114,38 @@
     height: 100%;
     object-fit: contain;
     pointer-events: none;
+  }
+
+  // The palette with the typing controls beneath it.
+  &__tools {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  &__typing {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+
+  &__typing-label {
+    margin: 0;
+    font: var(--mat-sys-label-large);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &__typing-color {
+    display: flex;
+    column-gap: 0.25rem;
+  }
+
+  &__typing-hint {
+    max-width: 16rem;
+    margin: 0;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
   }
 
   // White's pieces in one column, Black's in the next.

@@ -4,24 +4,36 @@
   @if (setup) {
     <p id="position-filter-help" class="filter__help">
       Drag pieces onto the board, or select a piece and then a square. Drag a piece off the board,
-      or select its square with nothing selected, to remove it. The position needn't be legal.
+      or select its square with nothing selected, to remove it. You can also type P, R, N, B, Q or
+      K to pick a piece; it goes on the square you last selected, and on each square you select
+      after. Delete empties the selected square and the arrow keys move between squares. The
+      position needn't be legal.
     </p>
   } @else {
     <p id="position-filter-help" class="filter__help">
       Drag pieces onto the board, or select a piece and then a square. Drop an X on a square that
       must be empty. Drag a piece or X off the board, or select its square with nothing selected, to
-      remove it. Lines are shown when any of their moves has every placed piece on its square and
-      nothing on its X squares.
+      remove it. You can also type P, R, N, B, Q or K to pick a piece, or X for an empty square; it goes
+      on the square you last selected, and on each square you select after. Delete empties the
+      selected square and the arrow keys move between squares.
+      Lines are shown when any of their moves has every placed piece on its square and nothing on its
+      X squares.
     </p>
   }
 
   <div class="filter__body">
-    <div class="filter__board" role="group" aria-label="Board" aria-describedby="position-filter-help">
+    <div
+      class="filter__board"
+      role="group"
+      aria-label="Board"
+      aria-describedby="position-filter-help"
+    >
       @for (square of squares(); track square.square) {
         <button
           type="button"
           class="filter__square"
           [class.filter__square--light]="square.light"
+          [class.filter__square--target]="square.square === target()"
           [attr.data-square]="square.square"
           [attr.aria-label]="square.label"
           (click)="onSquareClick($event, square.square)"
@@ -50,6 +62,7 @@
       }
     </div>
 
+    <div class="filter__tools">
     <div class="filter__palette">
       @for (side of palette; track side.label) {
         <div class="filter__side" role="group" [attr.aria-label]="side.label">
@@ -78,6 +91,23 @@
           }
         </div>
       }
+    </div>
+
+    <div class="filter__typing">
+      <p id="position-filter-typing" class="filter__typing-label">Typed pieces</p>
+      <mat-radio-group
+        class="filter__typing-color"
+        aria-labelledby="position-filter-typing"
+        [value]="typingColor()"
+        (change)="setTypingColor($event.value)"
+      >
+        <mat-radio-button value="white">White</mat-radio-button>
+        <mat-radio-button value="black">Black</mat-radio-button>
+      </mat-radio-group>
+      <p class="filter__typing-hint">
+        Type P R N B Q K{{ setup ? '' : ', or X for empty,' }} to pick a piece.
+      </p>
+    </div>
     </div>
   </div>
 

@@ -4,15 +4,17 @@ import {
   Component,
   computed,
   DOCUMENT,
+  ElementRef,
   inject,
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatRadioModule } from '@angular/material/radio';
 import { pieceAssetPath } from '../../core/board-assets';
 import { FILES, pieceName } from '../../core/board-position';
-import { BoardOrientation } from '../../core/chess-models';
+import { BoardOrientation, PieceCode } from '../../core/chess-models';
 import {
   describePattern,
   EMPTY_MARK,
@@ -60,6 +62,24 @@ interface PendingDrag {
 /** How far a press must travel before it counts as a drag rather than a tap. */
 const DRAG_THRESHOLD = 5;
 
+/** The letters that place a piece while typing, as White's FEN letter. */
+const TYPED_PIECES: Readonly<Record<string, PieceCode>> = {
+  p: 'P',
+  r: 'R',
+  n: 'N',
+  b: 'B',
+  q: 'Q',
+  k: 'K',
+};
+
+/** How each arrow key moves the targeted square on the board as seen: [rows, columns]. */
+const ARROW_STEPS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowUp: [-1, 0],
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
+};
+
 /**
  * Builds a position pattern on an empty board: drag pieces from the palette
  * onto squares, or — by keyboard or tap — select a piece and then a square.
@@ -67,8 +87,10 @@ const DRAG_THRESHOLD = 5;
  */
 @Component({
   selector: 'app-position-filter-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatIconModule, NgOptimizedImage],
+  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatRadioModule, NgOptimizedImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Letters pick pieces wherever focus is in the dialog, not only on the board.
+  host: { '(keydown)': 'onKeydown($event)' },
   templateUrl: './position-filter-dialog.html',
   styleUrl: './position-filter-dialog.scss',
 })
@@ -76,6 +98,7 @@ export class PositionFilterDialog {
   private readonly data = inject<PositionFilterDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<PositionFilterDialog, PositionPattern>);
   private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Setting up a board to keep, rather than building a filter. */
   protected readonly setup = this.data.mode === 'setup';
@@ -95,6 +118,14 @@ export class PositionFilterDialog {
   protected readonly ghost = signal<{ piece: PatternMark; x: number; y: number } | null>(null);
 
   private drag: PendingDrag | null = null;
+
+  /** The side a typed piece belongs to; letters are read without regard to case. */
+  protected readonly typingColor = signal<'white' | 'black'>('white');
+  /**
+   * The square last selected on the board, which a typed letter also goes on;
+   * null when none is, or once a palette piece has been picked since.
+   */
+  protected readonly target = signal<string | null>(null);
 
   protected readonly summary = computed(
     () =>
@@ -116,9 +147,11 @@ export class PositionFilterDialog {
           // a1 is dark: a light square's file index and rank sum to an even number.
           light: (FILES.indexOf(file) + rank) % 2 === 0,
           piece,
-          label: piece
-            ? `${square}, ${this.name(piece).toLowerCase()}`
-            : `${square}, ${this.setup ? 'empty' : 'not in the filter'}`,
+          label:
+            (piece
+              ? `${square}, ${this.name(piece).toLowerCase()}`
+              : `${square}, ${this.setup ? 'empty' : 'not in the filter'}`) +
+            (square === this.target() ? ', selected' : ''),
           rankLabel: col === 0 ? String(rank) : '',
           fileLabel: row === 7 ? file : '',
         };
@@ -140,16 +173,35 @@ export class PositionFilterDialog {
     return `${name[0].toUpperCase()}${name.slice(1)}`;
   }
 
-  /** Picks a palette piece for the next square, or puts it back when picked already. */
+  /**
+   * Picks a palette piece for the next square, or puts it back when picked
+   * already. A letter typed afterwards no longer lands on the last square.
+   */
   protected choose(piece: PatternMark): void {
+    this.target.set(null);
     this.selected.update((current) => (current === piece ? null : piece));
+  }
+
+  /** Switches the color typed pieces take, and the picked piece along with it. */
+  protected setTypingColor(color: 'white' | 'black'): void {
+    this.typingColor.set(color);
+    const picked = this.selected();
+    if (picked && picked !== EMPTY_MARK) {
+      this.selected.set(
+        (color === 'white' ? picked.toUpperCase() : picked.toLowerCase()) as PieceCode,
+      );
+    }
   }
 
   /**
    * A selected square takes the picked piece, or gives it back when it already
-   * holds it. With no piece picked, it is emptied.
+   * holds it. With no piece picked, it is emptied. Either way it becomes the
+   * square the next typed letter goes on.
    */
   protected activate(square: string): void {
+    this.target.set(square);
+    // Not every browser focuses a button on click; typed keys follow focus.
+    this.host.nativeElement.querySelector<HTMLElement>(`[data-square="${square}"]`)?.focus();
     const piece = this.selected();
     const current = this.pattern()[square];
     this.place(square, piece && piece !== current ? piece : null);
@@ -240,6 +292,60 @@ export class PositionFilterDialog {
     return true;
   }
 
+  /**
+   * A piece's letter (either case) picks that piece, in the chosen color, as if
+   * from the palette; X picks the empty-square mark. The square last selected
+   * takes it too, so a square can be selected first and its piece typed after.
+   * Delete or Backspace empties that square, and, while a square has focus,
+   * the arrow keys move it (elsewhere they're left to the radio buttons).
+   */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const square = this.target();
+    const key = event.key.toLowerCase();
+    const step = ARROW_STEPS[event.key];
+    if (key in TYPED_PIECES || (key === 'x' && !this.setup)) {
+      const piece = TYPED_PIECES[key];
+      const mark: PatternMark = !piece
+        ? EMPTY_MARK
+        : this.typingColor() === 'white'
+          ? piece
+          : (piece.toLowerCase() as PieceCode);
+      event.preventDefault();
+      this.selected.set(mark);
+      if (square) {
+        this.place(square, mark);
+      }
+    } else if (square && (event.key === 'Delete' || event.key === 'Backspace')) {
+      event.preventDefault();
+      this.place(square, null);
+    } else if (
+      square &&
+      step &&
+      event.target instanceof HTMLElement &&
+      event.target.closest('[data-square]')
+    ) {
+      event.preventDefault();
+      this.moveTarget(square, step);
+    }
+  }
+
+  /** Moves the target one square in the direction seen on screen, and focus with it. */
+  private moveTarget(square: string, [rows, cols]: readonly [number, number]): void {
+    const squares = this.squares();
+    const index = squares.findIndex((s) => s.square === square);
+    const row = Math.floor(index / 8) + rows;
+    const col = (index % 8) + cols;
+    if (index < 0 || row < 0 || row > 7 || col < 0 || col > 7) {
+      return;
+    }
+    const next = squares[row * 8 + col].square;
+    this.target.set(next);
+    this.host.nativeElement.querySelector<HTMLElement>(`[data-square="${next}"]`)?.focus();
+  }
+
   protected onPointerCancel(): void {
     this.drag = null;
     this.ghost.set(null);
@@ -248,6 +354,7 @@ export class PositionFilterDialog {
   protected clear(): void {
     this.pattern.set({});
     this.selected.set(null);
+    this.target.set(null);
   }
 
   protected apply(): void {
