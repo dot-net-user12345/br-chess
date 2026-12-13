@@ -9,13 +9,13 @@ import {
 import { Clipboard } from '@angular/cdk/clipboard';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
-import { MatSelectModule } from '@angular/material/select';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { ChessService } from '../../core/chess-service';
 import { BoardOrientation } from '../../core/chess-models';
 import { UploadedImage } from '../../core/workspace-models';
@@ -86,7 +86,7 @@ export interface BoardDialogData {
     MatFormFieldModule,
     MatInputModule,
     MatRadioModule,
-    MatSelectModule,
+    MatAutocompleteModule,
     ReactiveFormsModule,
     ChessBoard,
     MoveImages,
@@ -266,16 +266,27 @@ export interface BoardDialogData {
                   class="board-dialog__placed-field"
                 >
                   <mat-label>Place a move</mat-label>
-                  <mat-select
+                  <input
+                    matInput
+                    type="text"
+                    autocomplete="off"
+                    placeholder="e.g. 5. Qd2"
                     [formControl]="placeControl"
-                    (selectionChange)="placeMove($event.value)"
+                    [matAutocomplete]="placeAuto"
+                  />
+                  <mat-autocomplete
+                    #placeAuto="matAutocomplete"
+                    autoActiveFirstOption
+                    (optionSelected)="placeMove($event.option.value)"
                   >
-                    @for (move of placeableMoves(); track move.ply) {
+                    @for (move of matchingMoves(); track move.ply) {
                       <mat-option [value]="move.ply">
                         {{ move.label }} ({{ move.ply < current().ply ? 'earlier' : 'later' }})
                       </mat-option>
+                    } @empty {
+                      <mat-option disabled>No matching moves</mat-option>
                     }
-                  </mat-select>
+                  </mat-autocomplete>
                 </mat-form-field>
                 @if (moveTags().length > 0) {
                   <ul class="board-dialog__placed-list" aria-labelledby="board-dialog-placed-heading">
@@ -684,14 +695,31 @@ export class BoardDialog {
         (tile) =>
           range === 'both' || (range === 'earlier' ? tile.ply < currentPly : tile.ply > currentPly),
       )
-      .map((tile) => ({ ply: tile.ply, label: moveTagLabel(tile.ply, tile.san ?? '') }));
+      .map((tile) => {
+        const label = moveTagLabel(tile.ply, tile.san ?? '');
+        return { ply: tile.ply, label, search: searchable(label), searchSan: searchable(tile.san ?? '') };
+      });
   });
 
   /** The placed move whose arrow the board shows while its list entry is hovered or focused. */
   protected readonly activeMoveTag = signal<number | null>(null);
 
-  /** The move picker; it goes back to empty once a move is placed. */
-  protected readonly placeControl = new FormControl<number | null>(null);
+  /**
+   * The move picker's text: what's typed to find a move, then briefly the ply of
+   * the move picked, before it goes back to empty.
+   */
+  protected readonly placeControl = new FormControl<string | number>('', { nonNullable: true });
+  private readonly placeText = toSignal(this.placeControl.valueChanges, { initialValue: '' });
+
+  /** The placeable moves matching what's typed, by move number and SAN together or SAN alone. */
+  protected readonly matchingMoves = computed(() => {
+    const text = this.placeText();
+    const query = typeof text === 'string' ? searchable(text) : '';
+    const moves = this.placeableMoves();
+    return query
+      ? moves.filter((move) => move.search.includes(query) || move.searchSan.startsWith(query))
+      : moves;
+  });
 
   /** Whether the board currently shown is marked as a focus point. */
   protected readonly isFocus = computed(() => this.focusPlies().includes(this.current().ply));
@@ -841,7 +869,7 @@ export class BoardDialog {
 
   /** Places another move of the line on the current board (an unsaved drawing edit). */
   protected placeMove(ply: number | null): void {
-    this.placeControl.setValue(null, { emitEvent: false });
+    this.placeControl.setValue('');
     if (ply !== null && !placedMoves(this.currentDrawing()).includes(ply)) {
       this.onDraw(togglePlacedMove(this.currentDrawing() ?? EMPTY_DRAWING, ply));
     }
@@ -954,6 +982,14 @@ export class BoardDialog {
     this.editing.set(false);
     this.captionControl.setValue(this.savedCaption(), { emitEvent: false });
   }
+}
+
+/**
+ * Text as the move picker compares it: lower case, without spaces, dots or
+ * ellipses, so `5. Qd2`, `5qd2` and `5…qd2` all read alike.
+ */
+function searchable(text: string): string {
+  return text.toLowerCase().replace(/[\s.…]/g, '');
 }
 
 /** Which moves the move picker offers, relative to the board shown. */
