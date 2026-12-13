@@ -113,8 +113,8 @@ export class BoardImageService {
       // the old appearance are re-rendered instead of reused. v4: the dashed
       // line lost its arrowhead for a ringed point at each end; v5: the default
       // drawing color went from purple to pink; v6: the dashed link became a
-      // hollow arrow.
-      '|v6-hollow-arrows';
+      // hollow arrow; v7: the hollow arrow got a head at both ends.
+      '|v7-two-way-hollow-arrows';
     const existing = this.urlByKey.get(key);
     if (existing) {
       return existing;
@@ -256,7 +256,7 @@ export class BoardImageService {
 
   /**
    * Draws a colored arrow between two squares: solid, with a triangular head,
-   * or hollow, its outline traced and left unfilled. A solid arrow can carry a
+   * or hollow, a head at each end and its outline traced and left unfilled. A solid arrow can carry a
    * number on its shaft, in `labelColor` on a disc.
    */
   private drawArrow(

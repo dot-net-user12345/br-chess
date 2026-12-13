@@ -17,17 +17,20 @@ describe('drawn line geometry', () => {
     expect(arrow.outline).toEqual([]);
   });
 
-  it('draws the hollow style as one closed outline from the square center to a point', () => {
+  it('draws the hollow style as one closed outline pointing to both square centers', () => {
     const arrow = moveArrowGeometry('g1', 'f3', 'hollow');
-    // No filled head: the whole shape is the outline.
+    // No filled head: the whole shape is the outline, with a head at each end.
     expect(arrow.head).toEqual([]);
-    expect(arrow.outline).toHaveLength(7);
-    // The tail straddles the start square's center...
-    const [tailA, , , tip, , , tailB] = arrow.outline;
-    const start = squareCenter('g1');
-    expect(gap({ x: (tailA.x + tailB.x) / 2, y: (tailA.y + tailB.y) / 2 }, start)).toBeCloseTo(0);
-    // ...and the tip reaches the end square's center, less half its own stroke.
-    expect(gap(tip, squareCenter('f3'))).toBeCloseTo(arrow.strokeWidth / 2);
+    expect(arrow.outline).toHaveLength(10);
+    // Both tips reach their square's center, less half the outline's stroke.
+    const [endTip, , , , , startTip] = arrow.outline;
+    expect(gap(endTip, squareCenter('f3'))).toBeCloseTo(arrow.strokeWidth / 2);
+    expect(gap(startTip, squareCenter('g1'))).toBeCloseTo(arrow.strokeWidth / 2);
+    // Even between neighboring squares, the two heads leave some shaft between them.
+    const short = moveArrowGeometry('e4', 'e5', 'hollow');
+    expect(gap(short.shaftFrom, squareCenter('e4'))).toBeLessThan(
+      gap(short.shaftTo, squareCenter('e4')),
+    );
     // A thin outline, much thinner than the solid arrow's shaft.
     expect(arrow.strokeWidth).toBeLessThan(moveArrowGeometry('g1', 'f3').strokeWidth / 2);
   });

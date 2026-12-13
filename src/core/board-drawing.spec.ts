@@ -170,6 +170,18 @@ describe('board drawing', () => {
     expect(drawingKey(solid)).toBe('/g1f3:red');
   });
 
+  it('counts a hollow arrow drawn the other way round as the same arrow', () => {
+    const hollow = toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'red', 'hollow');
+    // The same arrow reversed comes off; in another color it's recolored, not doubled.
+    expect(toggleArrow(hollow, 'f3', 'g1', 'red', 'hollow').arrows).toEqual([]);
+    expect(toggleArrow(hollow, 'f3', 'g1', 'blue', 'hollow').arrows).toEqual([
+      { from: 'f3', to: 'g1', color: 'blue', style: 'hollow' },
+    ]);
+    // A solid arrow still points one way, so the reverse is a second arrow.
+    const solid = toggleArrow(EMPTY_DRAWING, 'g1', 'f3');
+    expect(toggleArrow(solid, 'f3', 'g1').arrows).toHaveLength(2);
+  });
+
   it('draws a dashed link saved before hollow arrows existed as a hollow arrow', () => {
     const old: BoardDrawing = {
       squares: [],

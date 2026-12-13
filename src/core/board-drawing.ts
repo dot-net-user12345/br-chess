@@ -60,8 +60,8 @@ export const DRAWING_COLOR_ORDER: readonly DrawingColor[] = [
 
 /**
  * How an arrow between two squares is drawn: `solid` is the filled arrow,
- * `hollow` the same shape as a colored outline with no fill — a lighter,
- * secondary mark beside a solid arrow.
+ * `hollow` a colored outline with no fill and a head at each end — a lighter,
+ * secondary mark beside a solid arrow, pointing both ways.
  */
 export type ArrowStyle = 'solid' | 'hollow';
 
@@ -303,7 +303,8 @@ export function toggleSquare(
 /**
  * Draws the arrow in `color` and `style`, with `label` on a solid shaft.
  * Removes it when that arrow is already drawn exactly that way, and redraws it
- * when it differs in any of them.
+ * when it differs in any of them. A hollow arrow points both ways, so one drawn
+ * the other way round between the same squares counts as the same arrow.
  */
 export function toggleArrow(
   drawing: BoardDrawing,
@@ -315,7 +316,11 @@ export function toggleArrow(
 ): BoardDrawing {
   // Only a solid arrow carries a number; a hollow one has nowhere to put it.
   const number = style === 'solid' ? sanitizeArrowLabel(label) : '';
-  const existing = drawing.arrows.find((a) => a.from === from && a.to === to);
+  const existing =
+    drawing.arrows.find((a) => a.from === from && a.to === to) ??
+    (style === 'hollow'
+      ? drawing.arrows.find((a) => a.from === to && a.to === from && arrowStyle(a) === 'hollow')
+      : undefined);
   const others = drawing.arrows.filter((a) => a !== existing);
   if (
     existing &&

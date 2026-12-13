@@ -151,16 +151,16 @@ export interface MoveArrow {
    */
   readonly strokeWidth: number;
   /**
-   * A hollow arrow's whole shape, shaft and head as one closed outline, to be
-   * stroked and left unfilled; empty for a solid arrow.
+   * A hollow arrow's whole shape, shaft and a head at each end as one closed
+   * outline, to be stroked and left unfilled; empty for a solid arrow.
    */
   readonly outline: readonly Point[];
 }
 
 // Arrow proportions, as fractions of one square, per style. The solid arrow is
-// a thick shaft into a filled head. The hollow one is the same shape traced as
-// a thin outline and left unfilled: a lighter, secondary mark beside a solid
-// arrow of the same color.
+// a thick shaft into a filled head. The hollow one points both ways, a head at
+// each end, traced as a thin outline and left unfilled: a lighter, secondary
+// mark beside a solid arrow of the same color.
 const ARROW_PROPORTIONS: Readonly<
   Record<
     ArrowStyle,
@@ -216,26 +216,31 @@ export function moveArrowGeometry(
     y: b.y - along * sin - side * cos,
   });
   if (style === 'hollow') {
-    // The tip is pulled in by half the outline's width, so the stroke (with
-    // round joins) ends at the square's center as a solid arrow's point does.
-    const tip = back(outlineWidth / 2, 0);
+    // A head at each end. Each tip is pulled in by half the outline's width,
+    // so the stroke (with round joins) ends at the square's center as a solid
+    // arrow's point does.
     const length = Math.hypot(b.x - a.x, b.y - a.y);
-    const neck = headLength;
+    const tip = outlineWidth / 2;
+    const near = headLength;
+    const far = length - headLength;
     const shaft = shaftWidth / 2;
     const head = headWidth / 2;
     return {
-      shaftFrom: a,
-      shaftTo: back(neck, 0),
+      shaftFrom: back(far, 0),
+      shaftTo: back(near, 0),
       head: [],
       strokeWidth: outlineWidth,
       outline: [
-        back(length, shaft),
-        back(neck, shaft),
-        back(neck, head),
-        tip,
-        back(neck, -head),
-        back(neck, -shaft),
-        back(length, -shaft),
+        back(tip, 0),
+        back(near, head),
+        back(near, shaft),
+        back(far, shaft),
+        back(far, head),
+        back(length - tip, 0),
+        back(far, -head),
+        back(far, -shaft),
+        back(near, -shaft),
+        back(near, -head),
       ],
     };
   }

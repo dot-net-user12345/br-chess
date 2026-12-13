@@ -68,7 +68,7 @@ import { DrawingPreference } from './drawing-preference';
             >
               @if (style === 'hollow') {
                 <polygon
-                  points="2,3.6 14.6,3.6 14.6,1.4 22,5 14.6,8.6 14.6,6.4 2,6.4"
+                  points="2,5 8.5,1.4 8.5,3.6 15.5,3.6 15.5,1.4 22,5 15.5,8.6 15.5,6.4 8.5,6.4 8.5,8.6"
                   fill="none"
                   stroke-width="1"
                   stroke-linejoin="round"
