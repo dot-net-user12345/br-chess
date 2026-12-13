@@ -59,11 +59,17 @@ export const DRAWING_COLOR_ORDER: readonly DrawingColor[] = [
 ];
 
 /**
- * How a line between two squares is drawn: `solid` is the full-width arrow,
- * `dashed` a thinner broken line with no head, ringed at both ends instead —
- * a lighter, secondary mark that links two squares without pointing either way.
+ * How an arrow between two squares is drawn: `solid` is the filled arrow,
+ * `hollow` the same shape as a colored outline with no fill — a lighter,
+ * secondary mark beside a solid arrow.
  */
-export type ArrowStyle = 'solid' | 'dashed';
+export type ArrowStyle = 'solid' | 'hollow';
+
+/**
+ * The style lines drawn before hollow arrows existed may carry: a dashed link,
+ * now drawn as a hollow arrow.
+ */
+export type LegacyArrowStyle = 'dashed';
 
 /** The style a line has when none is recorded — every arrow drawn before styles existed. */
 export const DEFAULT_ARROW_STYLE: ArrowStyle = 'solid';
@@ -71,10 +77,10 @@ export const DEFAULT_ARROW_STYLE: ArrowStyle = 'solid';
 /** Each line style's name, for the style picker. */
 export const ARROW_STYLES: Readonly<Record<ArrowStyle, { readonly label: string }>> = {
   solid: { label: 'Arrow' },
-  dashed: { label: 'Dashed link' },
+  hollow: { label: 'Hollow arrow' },
 };
 
-export const ARROW_STYLE_ORDER: readonly ArrowStyle[] = ['solid', 'dashed'];
+export const ARROW_STYLE_ORDER: readonly ArrowStyle[] = ['solid', 'hollow'];
 
 /** A piece whose dashed outline can mark a square, by its White FEN letter. */
 export type OutlinePiece = 'K' | 'Q' | 'R' | 'B' | 'N' | 'P';
@@ -146,8 +152,8 @@ export interface BoardArrow {
   readonly to: string;
   /** Absent for the default pink. */
   readonly color?: DrawingColor;
-  /** Absent for the default solid shaft. */
-  readonly style?: ArrowStyle;
+  /** Absent for the default solid arrow; `dashed` on old lines, now hollow. */
+  readonly style?: ArrowStyle | LegacyArrowStyle;
   /** A number shown on the shaft, solid arrows only; absent for none. */
   readonly label?: string;
 }
@@ -256,9 +262,9 @@ export function arrowColor(arrow: BoardArrow): DrawingColor {
   return arrow.color ?? DEFAULT_DRAWING_COLOR;
 }
 
-/** The shaft style an arrow is drawn with. */
+/** The style an arrow is drawn with; an old dashed link is drawn hollow. */
 export function arrowStyle(arrow: BoardArrow): ArrowStyle {
-  return arrow.style ?? DEFAULT_ARROW_STYLE;
+  return arrow.style === 'dashed' ? 'hollow' : (arrow.style ?? DEFAULT_ARROW_STYLE);
 }
 
 /**
@@ -307,7 +313,7 @@ export function toggleArrow(
   style: ArrowStyle = DEFAULT_ARROW_STYLE,
   label = '',
 ): BoardDrawing {
-  // Only a solid arrow carries a number; a dashed link has nowhere to put it.
+  // Only a solid arrow carries a number; a hollow one has nowhere to put it.
   const number = style === 'solid' ? sanitizeArrowLabel(label) : '';
   const existing = drawing.arrows.find((a) => a.from === from && a.to === to);
   const others = drawing.arrows.filter((a) => a !== existing);

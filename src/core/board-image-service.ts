@@ -112,8 +112,9 @@ export class BoardImageService {
       // Bumped whenever the render itself changes, so already-uploaded images at
       // the old appearance are re-rendered instead of reused. v4: the dashed
       // line lost its arrowhead for a ringed point at each end; v5: the default
-      // drawing color went from purple to pink.
-      '|v5-pink-drawings';
+      // drawing color went from purple to pink; v6: the dashed link became a
+      // hollow arrow.
+      '|v6-hollow-arrows';
     const existing = this.urlByKey.get(key);
     if (existing) {
       return existing;
@@ -254,9 +255,9 @@ export class BoardImageService {
   }
 
   /**
-   * Draws a colored line between two squares: an arrow with a triangular head,
-   * or, for the dashed style, a headless line ringed at both ends. A solid
-   * arrow can carry a number on its shaft, in `labelColor` on a disc.
+   * Draws a colored arrow between two squares: solid, with a triangular head,
+   * or hollow, its outline traced and left unfilled. A solid arrow can carry a
+   * number on its shaft, in `labelColor` on a disc.
    */
   private drawArrow(
     ctx: CanvasRenderingContext2D,
@@ -281,15 +282,25 @@ export class BoardImageService {
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     ctx.lineWidth = arrow.strokeWidth * s;
-    // Dashes keep square ends so they stay distinct, matching the live board.
-    ctx.lineCap = arrow.dash.length > 0 ? 'butt' : 'round';
+    ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.setLineDash(arrow.dash.map((length) => length * s));
 
-    ctx.beginPath();
-    ctx.moveTo(shaftFrom.x * s, shaftFrom.y * s);
-    ctx.lineTo(shaftTo.x * s, shaftTo.y * s);
-    ctx.stroke();
+    if (arrow.outline.length > 0) {
+      // Hollow: the whole arrow's outline, stroked and left unfilled.
+      const outline = arrow.outline.map(at);
+      ctx.beginPath();
+      ctx.moveTo(outline[0].x * s, outline[0].y * s);
+      for (const point of outline.slice(1)) {
+        ctx.lineTo(point.x * s, point.y * s);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(shaftFrom.x * s, shaftFrom.y * s);
+      ctx.lineTo(shaftTo.x * s, shaftTo.y * s);
+      ctx.stroke();
+    }
 
     if (head.length === 3) {
       ctx.beginPath();
@@ -298,21 +309,6 @@ export class BoardImageService {
       ctx.lineTo(head[2].x * s, head[2].y * s);
       ctx.closePath();
       ctx.fill();
-    }
-    // A headless line ends in a ring with a dot inside it, at both ends. The
-    // rings are solid whatever the shaft does, so the dash pattern comes off.
-    if (arrow.marker) {
-      const { ringRadius, ringWidth, dotRadius } = arrow.marker;
-      ctx.setLineDash([]);
-      ctx.lineWidth = ringWidth * s;
-      for (const point of arrow.markers.map(at)) {
-        ctx.beginPath();
-        ctx.arc(point.x * s, point.y * s, ringRadius * s, 0, 2 * Math.PI);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(point.x * s, point.y * s, dotRadius * s, 0, 2 * Math.PI);
-        ctx.fill();
-      }
     }
     if (label && head.length === 3) {
       const badge = arrowLabelBadge(shaftFrom, shaftTo, label);

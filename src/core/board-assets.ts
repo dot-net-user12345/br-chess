@@ -139,58 +139,43 @@ export interface Point {
   readonly y: number;
 }
 
-/**
- * A radio-button end marker — an outer ring with a filled dot inside it — that
- * caps a line in place of an arrowhead. Sizes in board units.
- */
-export interface LineMarker {
-  readonly ringRadius: number;
-  readonly ringWidth: number;
-  readonly dotRadius: number;
-}
-
 /** Drawn-line geometry, expressed in board units (1 unit = 1 square). */
 export interface MoveArrow {
   readonly shaftFrom: Point;
   readonly shaftTo: Point;
-  /** The arrowhead's three corners; empty when the line has no head. */
+  /** The filled arrowhead's three corners; empty for a hollow arrow. */
   readonly head: readonly Point[];
+  /**
+   * The solid arrow's shaft width, or the width of a hollow arrow's outline.
+   * Scale it the same way as the points.
+   */
   readonly strokeWidth: number;
   /**
-   * Dash/gap lengths for the shaft, in board units; empty for an unbroken one.
-   * Scale each entry the same way as the stroke width.
+   * A hollow arrow's whole shape, shaft and head as one closed outline, to be
+   * stroked and left unfilled; empty for a solid arrow.
    */
-  readonly dash: readonly number[];
-  /** Points to cap with {@link marker}; empty when the line ends in a head. */
-  readonly markers: readonly Point[];
-  /** How each end marker is drawn; null for a line that has none. */
-  readonly marker: LineMarker | null;
+  readonly outline: readonly Point[];
 }
 
-// Line proportions, as fractions of one square, per style. The solid line is an
-// arrow: a thick shaft into a head. The dashed one is slimmer and headless,
-// ringed at both ends instead, so it links two squares without pointing either
-// way and reads as a lighter, secondary mark beside an arrow of the same color.
-const LINE_PROPORTIONS: Readonly<
+// Arrow proportions, as fractions of one square, per style. The solid arrow is
+// a thick shaft into a filled head. The hollow one is the same shape traced as
+// a thin outline and left unfilled: a lighter, secondary mark beside a solid
+// arrow of the same color.
+const ARROW_PROPORTIONS: Readonly<
   Record<
     ArrowStyle,
     {
       readonly headLength: number;
       readonly headWidth: number;
-      readonly strokeWidth: number;
-      readonly dash: readonly number[];
-      readonly marker: LineMarker | null;
+      /** The solid shaft's width, or the hollow shaft's width between its outlines. */
+      readonly shaftWidth: number;
+      /** The hollow outline's stroke; 0 for a solid arrow. */
+      readonly outlineWidth: number;
     }
   >
 > = {
-  solid: { headLength: 0.4, headWidth: 0.44, strokeWidth: 0.16, dash: [], marker: null },
-  dashed: {
-    headLength: 0,
-    headWidth: 0,
-    strokeWidth: 0.07,
-    dash: [0.2, 0.13],
-    marker: { ringRadius: 0.13, ringWidth: 0.045, dotRadius: 0.055 },
-  },
+  solid: { headLength: 0.4, headWidth: 0.44, shaftWidth: 0.16, outlineWidth: 0 },
+  hollow: { headLength: 0.42, headWidth: 0.5, shaftWidth: 0.2, outlineWidth: 0.045 },
 };
 
 /** Center of an algebraic square (e.g. `e4`) in board units, a1 bottom-left. */
@@ -219,45 +204,48 @@ export function moveArrowGeometry(
   to: string,
   style: ArrowStyle = DEFAULT_ARROW_STYLE,
 ): MoveArrow {
-  const { headLength, headWidth, strokeWidth, dash, marker } = LINE_PROPORTIONS[style];
+  const { headLength, headWidth, shaftWidth, outlineWidth } = ARROW_PROPORTIONS[style];
   const a = squareCenter(from);
   const b = squareCenter(to);
   const angle = Math.atan2(b.y - a.y, b.x - a.x);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  if (marker) {
-    // Headless: the line runs from marker to marker, stopping clear of both
-    // rings so the dashes never run into them.
-    const gap = marker.ringRadius + marker.ringWidth / 2 + strokeWidth;
+  // A point `along` the line from the tip back toward the tail, and `side` off it.
+  const back = (along: number, side: number): Point => ({
+    x: b.x - along * cos + side * sin,
+    y: b.y - along * sin - side * cos,
+  });
+  if (style === 'hollow') {
+    // The tip is pulled in by half the outline's width, so the stroke (with
+    // round joins) ends at the square's center as a solid arrow's point does.
+    const tip = back(outlineWidth / 2, 0);
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const neck = headLength;
+    const shaft = shaftWidth / 2;
+    const head = headWidth / 2;
     return {
-      shaftFrom: { x: a.x + gap * cos, y: a.y + gap * sin },
-      shaftTo: { x: b.x - gap * cos, y: b.y - gap * sin },
+      shaftFrom: a,
+      shaftTo: back(neck, 0),
       head: [],
-      strokeWidth,
-      dash,
-      markers: [a, b],
-      marker,
+      strokeWidth: outlineWidth,
+      outline: [
+        back(length, shaft),
+        back(neck, shaft),
+        back(neck, head),
+        tip,
+        back(neck, -head),
+        back(neck, -shaft),
+        back(length, -shaft),
+      ],
     };
   }
   return {
     shaftFrom: a,
     // Stop the shaft where the head begins so a round line cap won't poke through it.
-    shaftTo: { x: b.x - headLength * 0.85 * cos, y: b.y - headLength * 0.85 * sin },
-    head: [
-      b,
-      {
-        x: b.x - headLength * cos + (headWidth / 2) * sin,
-        y: b.y - headLength * sin - (headWidth / 2) * cos,
-      },
-      {
-        x: b.x - headLength * cos - (headWidth / 2) * sin,
-        y: b.y - headLength * sin + (headWidth / 2) * cos,
-      },
-    ],
-    strokeWidth,
-    dash,
-    markers: [],
-    marker: null,
+    shaftTo: back(headLength * 0.85, 0),
+    head: [b, back(headLength, headWidth / 2), back(headLength, -headWidth / 2)],
+    strokeWidth: shaftWidth,
+    outline: [],
   };
 }
 

@@ -63,18 +63,11 @@ interface RenderedSquare {
 interface RenderedArrow {
   readonly shaftFrom: { readonly x: number; readonly y: number };
   readonly shaftTo: { readonly x: number; readonly y: number };
-  /** '' when the line is headless and ringed at both ends instead. */
+  /** The filled head's corners; '' for a hollow arrow. */
   readonly headPoints: string;
   readonly strokeWidth: number;
-  /** `stroke-dasharray` for a broken shaft; null when the shaft is unbroken. */
-  readonly dashArray: string | null;
-  /** Dashes keep square ends so they stay distinct; a solid shaft is rounded. */
-  readonly lineCap: 'round' | 'butt';
-  /** Centers of the ringed end markers; empty for an arrow. */
-  readonly markers: readonly { readonly cx: number; readonly cy: number }[];
-  readonly ringRadius: number;
-  readonly ringWidth: number;
-  readonly dotRadius: number;
+  /** A hollow arrow's whole outline, stroked and unfilled; '' for a solid arrow. */
+  readonly outlinePoints: string;
 }
 
 /** A user-drawn arrow, ready to render in its own color. */
@@ -157,8 +150,8 @@ const PIECE_NAMES: Record<string, string> = {
  * the `from` square to the `to` square, and
  * any user drawing (marked squares and lines) laid over it. When `drawable`,
  * right-clicking a square marks it — tinted or crossed with an X — and
- * right-dragging draws a line between two squares, either an arrow or a
- * headless dashed link ringed at both ends.
+ * right-dragging draws an arrow between two squares, either solid or a
+ * hollow outline.
  */
 @Component({
   selector: 'app-chess-board',
@@ -248,35 +241,26 @@ const PIECE_NAMES: Record<string, string> = {
           <polygon [attr.points]="arrow.headPoints" [attr.fill]="arrowColor()" />
         }
         @for (drawn of drawnArrows(); track $index) {
-          <line
-            [attr.x1]="drawn.shaftFrom.x"
-            [attr.y1]="drawn.shaftFrom.y"
-            [attr.x2]="drawn.shaftTo.x"
-            [attr.y2]="drawn.shaftTo.y"
-            [attr.stroke]="drawn.color"
-            [attr.stroke-width]="drawn.strokeWidth"
-            [attr.stroke-dasharray]="drawn.dashArray"
-            [attr.stroke-linecap]="drawn.lineCap"
-          />
-          @if (drawn.headPoints) {
-            <polygon [attr.points]="drawn.headPoints" [attr.fill]="drawn.color" />
-          }
-          <!-- Headless lines end in a ring with a dot inside it, at both ends. -->
-          @for (marker of drawn.markers; track $index) {
-            <circle
-              [attr.cx]="marker.cx"
-              [attr.cy]="marker.cy"
-              [attr.r]="drawn.ringRadius"
+          @if (drawn.outlinePoints) {
+            <!-- A hollow arrow: its outline in the arrow's color, left unfilled. -->
+            <polygon
+              [attr.points]="drawn.outlinePoints"
               fill="none"
               [attr.stroke]="drawn.color"
-              [attr.stroke-width]="drawn.ringWidth"
+              [attr.stroke-width]="drawn.strokeWidth"
+              stroke-linejoin="round"
             />
-            <circle
-              [attr.cx]="marker.cx"
-              [attr.cy]="marker.cy"
-              [attr.r]="drawn.dotRadius"
-              [attr.fill]="drawn.color"
+          } @else {
+            <line
+              [attr.x1]="drawn.shaftFrom.x"
+              [attr.y1]="drawn.shaftFrom.y"
+              [attr.x2]="drawn.shaftTo.x"
+              [attr.y2]="drawn.shaftTo.y"
+              [attr.stroke]="drawn.color"
+              [attr.stroke-width]="drawn.strokeWidth"
+              stroke-linecap="round"
             />
+            <polygon [attr.points]="drawn.headPoints" [attr.fill]="drawn.color" />
           }
           @if (drawn.badge; as badge) {
             <circle [attr.cx]="badge.cx" [attr.cy]="badge.cy" [attr.r]="badge.r" [attr.fill]="drawn.color" />
@@ -637,18 +621,15 @@ export class ChessBoard {
     // From black's side the board is rotated 180°, so mirror every arrow point.
     const orient = (point: Point) =>
       this.orientation() === 'black' ? flipPoint(point) : point;
+    const points = (list: readonly Point[]) =>
+      list.map(orient).map((point) => `${point.x},${point.y}`).join(' ');
     // The viewBox is 8x8, so board units are already the SVG's own units.
     return {
       shaftFrom: orient(geometry.shaftFrom),
       shaftTo: orient(geometry.shaftTo),
-      headPoints: geometry.head.map(orient).map((point) => `${point.x},${point.y}`).join(' '),
+      headPoints: points(geometry.head),
       strokeWidth: geometry.strokeWidth,
-      dashArray: geometry.dash.length > 0 ? geometry.dash.join(' ') : null,
-      lineCap: geometry.dash.length > 0 ? 'butt' : 'round',
-      markers: geometry.markers.map(orient).map((point) => ({ cx: point.x, cy: point.y })),
-      ringRadius: geometry.marker?.ringRadius ?? 0,
-      ringWidth: geometry.marker?.ringWidth ?? 0,
-      dotRadius: geometry.marker?.dotRadius ?? 0,
+      outlinePoints: points(geometry.outline),
     };
   }
 

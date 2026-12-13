@@ -34,7 +34,8 @@ export class DrawingPreference {
   readonly color = signal<DrawingColor>(read(COLOR_KEY, DRAWING_COLORS, DEFAULT_DRAWING_COLOR));
 
   readonly arrowStyle = signal<ArrowStyle>(
-    read(ARROW_STYLE_KEY, ARROW_STYLES, DEFAULT_ARROW_STYLE),
+    // A dashed link picked before hollow arrows replaced it carries on as one.
+    readLegacy(ARROW_STYLE_KEY, 'dashed') ? 'hollow' : read(ARROW_STYLE_KEY, ARROW_STYLES, DEFAULT_ARROW_STYLE),
   );
 
   readonly squareMark = signal<SquareMark>(
@@ -129,6 +130,15 @@ function read<T extends string>(key: string, allowed: Record<T, unknown>, fallba
     return stored && stored in allowed ? (stored as T) : fallback;
   } catch {
     return fallback;
+  }
+}
+
+/** Whether the stored choice is `value`, one no longer offered. */
+function readLegacy(key: string, value: string): boolean {
+  try {
+    return localStorage.getItem(key) === value;
+  } catch {
+    return false;
   }
 }
 

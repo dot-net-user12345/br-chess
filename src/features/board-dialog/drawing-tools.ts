@@ -66,12 +66,13 @@ import { DrawingPreference } from './drawing-preference';
               [attr.stroke]="drawingPalette[drawPref.color()].arrow"
               [attr.fill]="drawingPalette[drawPref.color()].arrow"
             >
-              @if (style === 'dashed') {
-                <line x1="4.6" y1="5" x2="19.4" y2="5" stroke-width="1.1" stroke-dasharray="3 2" />
-                <circle cx="3" cy="5" r="2.4" fill="none" stroke-width="0.9" />
-                <circle cx="3" cy="5" r="1.1" stroke="none" />
-                <circle cx="21" cy="5" r="2.4" fill="none" stroke-width="0.9" />
-                <circle cx="21" cy="5" r="1.1" stroke="none" />
+              @if (style === 'hollow') {
+                <polygon
+                  points="2,3.6 14.6,3.6 14.6,1.4 22,5 14.6,8.6 14.6,6.4 2,6.4"
+                  fill="none"
+                  stroke-width="1"
+                  stroke-linejoin="round"
+                />
               } @else {
                 <line x1="2" y1="5" x2="15.6" y2="5" stroke-width="2.6" stroke-linecap="round" />
                 <polygon points="22,5 15,1.6 15,8.4" stroke="none" />
@@ -82,7 +83,7 @@ import { DrawingPreference } from './drawing-preference';
         }
       </mat-radio-group>
     </div>
-    <!-- A number on the shaft; arrows only, since a dashed link has no room for one. -->
+    <!-- A number on the shaft; solid arrows only, since a hollow one has no room for it. -->
     <div class="drawing-tools__option">
       <p [id]="ids.number" class="drawing-tools__label">Number on arrow</p>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="drawing-tools__number">
@@ -100,7 +101,7 @@ import { DrawingPreference } from './drawing-preference';
           (input)="onArrowLabel(arrowLabelInput)"
         />
         <mat-hint [id]="ids.numberHint">
-          {{ drawPref.arrowStyle() === 'solid' ? 'Blank for none' : 'Arrows only' }}
+          {{ drawPref.arrowStyle() === 'solid' ? 'Blank for none' : 'Solid arrows only' }}
         </mat-hint>
       </mat-form-field>
       <mat-checkbox

@@ -14,31 +14,22 @@ describe('drawn line geometry', () => {
     expect(arrow.head[0]).toEqual(squareCenter('e4'));
     // The shaft stops short of the tip, so a round cap can't poke through it.
     expect(gap(arrow.shaftTo, squareCenter('e4'))).toBeGreaterThan(0.2);
-    expect(arrow.dash).toEqual([]);
-    expect(arrow.markers).toEqual([]);
-    expect(arrow.marker).toBeNull();
+    expect(arrow.outline).toEqual([]);
   });
 
-  it('draws the dashed style headless, ringed at both square centers', () => {
-    const link = moveArrowGeometry('g1', 'f3', 'dashed');
-    expect(link.head).toEqual([]);
-    expect(link.dash.length).toBeGreaterThan(0);
-    // A marker on each end square's center, so the link points neither way.
-    expect(link.markers).toEqual([squareCenter('g1'), squareCenter('f3')]);
-
-    const marker = link.marker;
-    expect(marker).not.toBeNull();
-    const clearance = (marker?.ringRadius ?? 0) + (marker?.ringWidth ?? 0) / 2;
-    // Both ends stop outside their ring, so no dash runs into one.
-    expect(gap(link.shaftFrom, squareCenter('g1'))).toBeGreaterThan(clearance);
-    expect(gap(link.shaftTo, squareCenter('f3'))).toBeGreaterThan(clearance);
-    // The shaft still runs most of the way between the two squares.
-    expect(gap(link.shaftFrom, link.shaftTo)).toBeGreaterThan(
-      gap(squareCenter('g1'), squareCenter('f3')) / 2,
-    );
-    // Thinner than the arrow, and the dot sits inside the ring.
-    expect(link.strokeWidth).toBeLessThan(moveArrowGeometry('g1', 'f3').strokeWidth);
-    expect(marker?.dotRadius ?? 0).toBeLessThan(marker?.ringRadius ?? 0);
+  it('draws the hollow style as one closed outline from the square center to a point', () => {
+    const arrow = moveArrowGeometry('g1', 'f3', 'hollow');
+    // No filled head: the whole shape is the outline.
+    expect(arrow.head).toEqual([]);
+    expect(arrow.outline).toHaveLength(7);
+    // The tail straddles the start square's center...
+    const [tailA, , , tip, , , tailB] = arrow.outline;
+    const start = squareCenter('g1');
+    expect(gap({ x: (tailA.x + tailB.x) / 2, y: (tailA.y + tailB.y) / 2 }, start)).toBeCloseTo(0);
+    // ...and the tip reaches the end square's center, less half its own stroke.
+    expect(gap(tip, squareCenter('f3'))).toBeCloseTo(arrow.strokeWidth / 2);
+    // A thin outline, much thinner than the solid arrow's shaft.
+    expect(arrow.strokeWidth).toBeLessThan(moveArrowGeometry('g1', 'f3').strokeWidth / 2);
   });
 });
 

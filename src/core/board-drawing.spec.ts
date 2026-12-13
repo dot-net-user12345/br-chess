@@ -1,6 +1,7 @@
 import {
   arrowColor,
   arrowStyle,
+  BoardDrawing,
   drawingKey,
   EMPTY_DRAWING,
   gridIndex,
@@ -142,31 +143,42 @@ describe('board drawing', () => {
     expect(two.arrows).toEqual([{ from: 'g1', to: 'f3', label: '2' }]);
     expect(toggleArrow(two, 'g1', 'f3', 'pink', 'solid', '2').arrows).toEqual([]);
 
-    // A dashed link takes no number, and only digits are kept, three at most.
-    expect(toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'red', 'dashed', '4').arrows[0].label).toBeUndefined();
+    // A hollow arrow takes no number, and only digits are kept, three at most.
+    expect(toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'red', 'hollow', '4').arrows[0].label).toBeUndefined();
     expect(sanitizeArrowLabel('a1b2c3d4')).toBe('123');
   });
 
-  it('restyles a line between an arrow and a dashed link, in any color', () => {
-    const dashed = toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'red', 'dashed');
-    expect(dashed.arrows).toEqual([{ from: 'g1', to: 'f3', color: 'red', style: 'dashed' }]);
-    expect(arrowStyle(dashed.arrows[0])).toBe('dashed');
+  it('restyles an arrow between solid and hollow, in any color', () => {
+    const hollow = toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'red', 'hollow');
+    expect(hollow.arrows).toEqual([{ from: 'g1', to: 'f3', color: 'red', style: 'hollow' }]);
+    expect(arrowStyle(hollow.arrows[0])).toBe('hollow');
 
     // Same squares and color, other style: the one arrow is restyled, not removed.
-    const solid = toggleArrow(dashed, 'g1', 'f3', 'red');
+    const solid = toggleArrow(hollow, 'g1', 'f3', 'red');
     expect(solid.arrows).toHaveLength(1);
     expect(arrowStyle(solid.arrows[0])).toBe('solid');
     expect(solid.arrows[0].style).toBeUndefined();
 
     // Drawn again exactly as it is: removed.
     expect(toggleArrow(solid, 'g1', 'f3', 'red').arrows).toEqual([]);
-    expect(toggleArrow(dashed, 'g1', 'f3', 'red', 'dashed').arrows).toEqual([]);
+    expect(toggleArrow(hollow, 'g1', 'f3', 'red', 'hollow').arrows).toEqual([]);
 
-    // A dashed link keys apart from the arrow, so each renders its own image.
-    expect(drawingKey(toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'pink', 'dashed'))).toBe(
-      '/g1f3~dashed',
+    // A hollow arrow keys apart from the solid one, so each renders its own image.
+    expect(drawingKey(toggleArrow(EMPTY_DRAWING, 'g1', 'f3', 'pink', 'hollow'))).toBe(
+      '/g1f3~hollow',
     );
     expect(drawingKey(solid)).toBe('/g1f3:red');
+  });
+
+  it('draws a dashed link saved before hollow arrows existed as a hollow arrow', () => {
+    const old: BoardDrawing = {
+      squares: [],
+      arrows: [{ from: 'g1', to: 'f3', color: 'red', style: 'dashed' }],
+    };
+    expect(arrowStyle(old.arrows[0])).toBe('hollow');
+    expect(drawingKey(old)).toBe('/g1f3:red~hollow');
+    // Drawn again as a hollow arrow, it counts as the same arrow and comes off.
+    expect(toggleArrow(old, 'g1', 'f3', 'red', 'hollow').arrows).toEqual([]);
   });
 
   it('places moves on a board and takes them off again, kept in ply order', () => {
