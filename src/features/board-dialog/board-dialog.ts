@@ -14,6 +14,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angu
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { ChessService } from '../../core/chess-service';
 import { BoardOrientation } from '../../core/chess-models';
@@ -84,6 +85,7 @@ export interface BoardDialogData {
     MatIconModule,
     MatFormFieldModule,
     MatInputModule,
+    MatRadioModule,
     MatSelectModule,
     ReactiveFormsModule,
     ChessBoard,
@@ -248,6 +250,16 @@ export interface BoardDialogData {
                 <p id="board-dialog-placed-heading" class="board-dialog__placed-label">
                   Moves on board
                 </p>
+                <mat-radio-group
+                  class="board-dialog__placed-range"
+                  aria-label="Moves to choose from"
+                  [value]="placeRange()"
+                  (change)="placeRange.set($event.value)"
+                >
+                  @for (range of placeRanges; track range.value) {
+                    <mat-radio-button [value]="range.value">{{ range.label }}</mat-radio-button>
+                  }
+                </mat-radio-group>
                 <mat-form-field
                   appearance="outline"
                   subscriptSizing="dynamic"
@@ -463,6 +475,12 @@ export interface BoardDialogData {
       color: var(--mat-sys-on-surface-variant);
     }
 
+    .board-dialog__placed-range {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: 0.25rem;
+    }
+
     .board-dialog__placed-field {
       width: 14rem;
     }
@@ -644,12 +662,28 @@ export class BoardDialog {
     });
   });
 
-  /** The moves that can still be placed on the current board: every other move not yet there. */
+  /** Which moves the picker offers: those before the current one, after it, or both. */
+  protected readonly placeRange = signal<PlaceRange>('both');
+  protected readonly placeRanges: readonly { readonly value: PlaceRange; readonly label: string }[] = [
+    { value: 'earlier', label: 'Earlier' },
+    { value: 'later', label: 'Later' },
+    { value: 'both', label: 'Both' },
+  ];
+
+  /**
+   * The moves that can still be placed on the current board: every other move
+   * not yet there, earlier or later ones only when the range says so.
+   */
   protected readonly placeableMoves = computed(() => {
     const currentPly = this.current().ply;
     const placed = placedMoves(this.currentDrawing());
+    const range = this.placeRange();
     return [...this.movesByPly.values()]
       .filter((tile) => tile.ply !== currentPly && !placed.includes(tile.ply))
+      .filter(
+        (tile) =>
+          range === 'both' || (range === 'earlier' ? tile.ply < currentPly : tile.ply > currentPly),
+      )
       .map((tile) => ({ ply: tile.ply, label: moveTagLabel(tile.ply, tile.san ?? '') }));
   });
 
@@ -921,6 +955,9 @@ export class BoardDialog {
     this.captionControl.setValue(this.savedCaption(), { emitEvent: false });
   }
 }
+
+/** Which moves the move picker offers, relative to the board shown. */
+type PlaceRange = 'earlier' | 'later' | 'both';
 
 /** How a placed move is written on its tag: `5. Qd2` for White, `7… b5` for Black. */
 function moveTagLabel(ply: number, san: string): string {
