@@ -14,13 +14,22 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angu
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { ChessService } from '../../core/chess-service';
 import { BoardOrientation } from '../../core/chess-models';
 import { UploadedImage } from '../../core/workspace-models';
-import { BoardDrawing, EMPTY_DRAWING, isEmptyDrawing } from '../../core/board-drawing';
+import {
+  BoardDrawing,
+  EMPTY_DRAWING,
+  isEmptyDrawing,
+  placedMoves,
+  placedMoveSquare,
+  PlacedMoveSource,
+  togglePlacedMove,
+} from '../../core/board-drawing';
 import { DrawingPreference } from './drawing-preference';
 import { DrawingTools } from './drawing-tools';
-import { ChessBoard } from '../chess-board/chess-board';
+import { BoardMoveTag, ChessBoard, MOVE_TAG_COLORS } from '../chess-board/chess-board';
 import { ConfirmDialog, ConfirmDialogData } from '../confirm-dialog/confirm-dialog';
 import { imageFilesIn } from '../../shared/image-drop';
 import { MoveImages } from './move-images';
@@ -75,6 +84,7 @@ export interface BoardDialogData {
     MatIconModule,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
     ReactiveFormsModule,
     ChessBoard,
     MoveImages,
@@ -193,6 +203,8 @@ export interface BoardDialogData {
             [drawArrowStyle]="drawPref.arrowStyle()"
             [drawArrowLabel]="drawPref.arrowLabel()"
             [drawSquareMark]="drawPref.squareMark()"
+            [moveTags]="moveTags()"
+            [activeMoveTag]="activeMoveTag()"
             (drawingChange)="onDraw($event)"
           />
         </div>
@@ -232,6 +244,59 @@ export interface BoardDialogData {
                 Right-click a square to mark it; right-drag between squares to draw a line.
               </p>
               <app-drawing-tools />
+              <div class="board-dialog__placed">
+                <p id="board-dialog-placed-heading" class="board-dialog__placed-label">
+                  Moves on board
+                </p>
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="board-dialog__placed-field"
+                >
+                  <mat-label>Place a move</mat-label>
+                  <mat-select
+                    [formControl]="placeControl"
+                    (selectionChange)="placeMove($event.value)"
+                  >
+                    @for (move of placeableMoves(); track move.ply) {
+                      <mat-option [value]="move.ply">
+                        {{ move.label }} ({{ move.ply < current().ply ? 'earlier' : 'later' }})
+                      </mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                @if (moveTags().length > 0) {
+                  <ul class="board-dialog__placed-list" aria-labelledby="board-dialog-placed-heading">
+                    @for (tag of moveTags(); track tag.ply) {
+                      <li
+                        class="board-dialog__placed-item"
+                        (mouseenter)="activeMoveTag.set(tag.ply)"
+                        (mouseleave)="activeMoveTag.set(null)"
+                      >
+                        <span
+                          class="board-dialog__placed-tag"
+                          [style.background]="tagColors[tag.when].tag"
+                        >
+                          {{ tag.label }}
+                        </span>
+                        <span class="board-dialog__placed-when">
+                          {{ tag.when === 'past' ? 'Earlier move' : 'Later move' }}
+                        </span>
+                        <button
+                          matIconButton
+                          type="button"
+                          [attr.aria-label]="'Remove ' + tag.label + ' from the board'"
+                          (focus)="activeMoveTag.set(tag.ply)"
+                          (blur)="activeMoveTag.set(null)"
+                          (click)="removePlacedMove(tag.ply)"
+                        >
+                          <mat-icon>close</mat-icon>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
               @if (hasUnsavedDrawings()) {
                 <p class="board-dialog__drawing-status" role="status">Unsaved drawing changes</p>
               }
@@ -386,6 +451,52 @@ export interface BoardDialogData {
       color: var(--mat-sys-primary);
     }
 
+    .board-dialog__placed {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .board-dialog__placed-label {
+      margin: 0;
+      font: var(--mat-sys-label-medium);
+      color: var(--mat-sys-on-surface-variant);
+    }
+
+    .board-dialog__placed-field {
+      width: 14rem;
+    }
+
+    .board-dialog__placed-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .board-dialog__placed-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* The same tag the board shows: dark text on baby blue or light green. */
+    .board-dialog__placed-tag {
+      padding: 0.0625rem 0.5rem;
+      border: 1px solid rgba(0, 0, 0, 0.45);
+      border-radius: 0.25rem;
+      color: #102030;
+      font: var(--mat-sys-label-large);
+      font-weight: 600;
+    }
+
+    .board-dialog__placed-when {
+      flex: 1 1 auto;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
+
     .board-dialog__images {
       display: block;
       margin-top: 0.5rem;
@@ -502,6 +613,51 @@ export class BoardDialog {
   protected readonly hasUnsavedDrawings = computed(
     () => Object.keys(this.draftDrawings()).length > 0,
   );
+
+  protected readonly tagColors = MOVE_TAG_COLORS;
+
+  /** Every move of the line by ply, for placing it on another move's board. */
+  private readonly movesByPly = new Map<number, BoardDialogTile>(
+    this.data.tiles.filter((tile) => tile.san !== null).map((tile) => [tile.ply, tile]),
+  );
+
+  /** The moves placed on the current board, as tags: earlier moves past, later ones future. */
+  protected readonly moveTags = computed<BoardMoveTag[]>(() => {
+    const currentPly = this.current().ply;
+    const sources: ReadonlyMap<number, PlacedMoveSource> = this.movesByPly;
+    return placedMoves(this.currentDrawing()).flatMap((ply) => {
+      const move = this.movesByPly.get(ply);
+      const square = placedMoveSquare(sources, ply, currentPly);
+      if (!move?.san || !move.from || !move.to || !square || ply === currentPly) {
+        return [];
+      }
+      return [
+        {
+          ply,
+          label: moveTagLabel(ply, move.san),
+          square,
+          from: move.from,
+          to: move.to,
+          when: ply < currentPly ? ('past' as const) : ('future' as const),
+        },
+      ];
+    });
+  });
+
+  /** The moves that can still be placed on the current board: every other move not yet there. */
+  protected readonly placeableMoves = computed(() => {
+    const currentPly = this.current().ply;
+    const placed = placedMoves(this.currentDrawing());
+    return [...this.movesByPly.values()]
+      .filter((tile) => tile.ply !== currentPly && !placed.includes(tile.ply))
+      .map((tile) => ({ ply: tile.ply, label: moveTagLabel(tile.ply, tile.san ?? '') }));
+  });
+
+  /** The placed move whose arrow the board shows while its list entry is hovered or focused. */
+  protected readonly activeMoveTag = signal<number | null>(null);
+
+  /** The move picker; it goes back to empty once a move is placed. */
+  protected readonly placeControl = new FormControl<number | null>(null);
 
   /** Whether the board currently shown is marked as a focus point. */
   protected readonly isFocus = computed(() => this.focusPlies().includes(this.current().ply));
@@ -649,6 +805,20 @@ export class BoardDialog {
     this.drawPref.recordDraw(before, drawing);
   }
 
+  /** Places another move of the line on the current board (an unsaved drawing edit). */
+  protected placeMove(ply: number | null): void {
+    this.placeControl.setValue(null, { emitEvent: false });
+    if (ply !== null && !placedMoves(this.currentDrawing()).includes(ply)) {
+      this.onDraw(togglePlacedMove(this.currentDrawing() ?? EMPTY_DRAWING, ply));
+    }
+  }
+
+  /** Takes a placed move off the current board (an unsaved drawing edit). */
+  protected removePlacedMove(ply: number): void {
+    this.activeMoveTag.set(null);
+    this.onDraw(togglePlacedMove(this.currentDrawing() ?? EMPTY_DRAWING, ply));
+  }
+
   /** Clears the current move's drawing (as an unsaved edit, like any other). */
   protected clearDrawing(): void {
     this.onDraw(EMPTY_DRAWING);
@@ -746,7 +916,13 @@ export class BoardDialog {
   /** Moves to board `i`, closing the editor and re-seeding the field for it. */
   private goTo(i: number): void {
     this.index.set(i);
+    this.activeMoveTag.set(null);
     this.editing.set(false);
     this.captionControl.setValue(this.savedCaption(), { emitEvent: false });
   }
+}
+
+/** How a placed move is written on its tag: `5. Qd2` for White, `7… b5` for Black. */
+function moveTagLabel(ply: number, san: string): string {
+  return `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '…'} ${san}`;
 }

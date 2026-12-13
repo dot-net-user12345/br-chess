@@ -111,6 +111,37 @@ interface RenderedCross {
   readonly color: string;
 }
 
+/**
+ * Another move of the line placed on the board: a small tag at the top of its
+ * square that draws the move's arrow while hovered.
+ */
+export interface BoardMoveTag {
+  readonly ply: number;
+  /** How the move is written on its tag, e.g. `5. Qd2`. */
+  readonly label: string;
+  /** The square the tag sits on. */
+  readonly square: string;
+  readonly from: string;
+  readonly to: string;
+  /** Whether the move comes before or after this board's position. */
+  readonly when: 'past' | 'future';
+}
+
+/** Past moves are tagged baby blue, future moves light green; dark text reads on both. */
+export const MOVE_TAG_COLORS: Readonly<
+  Record<BoardMoveTag['when'], { readonly tag: string; readonly arrow: string }>
+> = {
+  past: { tag: '#89cff0', arrow: 'rgba(80, 175, 230, 0.9)' },
+  future: { tag: '#98e698', arrow: 'rgba(76, 190, 90, 0.9)' },
+};
+
+/** The tags sharing one square, stacked from its top edge. */
+interface RenderedTagGroup {
+  readonly left: string;
+  readonly top: string;
+  readonly tags: readonly (BoardMoveTag & { readonly background: string })[];
+}
+
 const PIECE_NAMES: Record<string, string> = {
   k: 'king',
   q: 'queen',
@@ -168,7 +199,13 @@ const PIECE_NAMES: Record<string, string> = {
         }
       </span>
     }
-    @if (arrow() || drawnArrows().length > 0 || crosses().length > 0 || outlines().length > 0) {
+    @if (
+      arrow() ||
+      drawnArrows().length > 0 ||
+      crosses().length > 0 ||
+      outlines().length > 0 ||
+      tagArrow()
+    ) {
       <svg class="chess-board__arrow" viewBox="0 0 8 8" aria-hidden="true">
         @for (cross of crosses(); track $index) {
           @for (stroke of cross.lines; track $index) {
@@ -257,7 +294,39 @@ const PIECE_NAMES: Record<string, string> = {
             </text>
           }
         }
+        @if (tagArrow(); as shown) {
+          <line
+            [attr.x1]="shown.shaftFrom.x"
+            [attr.y1]="shown.shaftFrom.y"
+            [attr.x2]="shown.shaftTo.x"
+            [attr.y2]="shown.shaftTo.y"
+            [attr.stroke]="shown.color"
+            [attr.stroke-width]="shown.strokeWidth"
+            stroke-linecap="round"
+          />
+          <polygon [attr.points]="shown.headPoints" [attr.fill]="shown.color" />
+        }
       </svg>
+    }
+    @if (tagGroups().length > 0) {
+      <!-- Hover only; the opener lists the same moves where they can be reached by keyboard. -->
+      <div class="chess-board__tags" aria-hidden="true">
+        @for (group of tagGroups(); track group.left + group.top) {
+          <div class="chess-board__tag-group" [style.left]="group.left" [style.top]="group.top">
+            @for (tag of group.tags; track tag.ply) {
+              <span
+                class="chess-board__tag"
+                [class.chess-board__tag--active]="tag.ply === shownTagPly()"
+                [style.background]="tag.background"
+                (pointerenter)="hoveredTag.set(tag.ply)"
+                (pointerleave)="hoveredTag.set(null)"
+              >
+                {{ tag.label }}
+              </span>
+            }
+          </div>
+        }
+      </div>
     }
   `,
   styleUrl: './chess-board.scss',
@@ -291,6 +360,11 @@ export class ChessBoard {
   /** The mark a right-clicked square is given: a fill or an X. */
   readonly drawSquareMark = input<SquareMark>(DEFAULT_SQUARE_MARK);
 
+  /** Other moves of the line placed on this board, each a tag at the top of its square. */
+  readonly moveTags = input<readonly BoardMoveTag[]>([]);
+  /** A tag whose arrow to show as if hovered, e.g. while its entry in a list has focus. */
+  readonly activeMoveTag = input<number | null>(null);
+
   /** Emits the whole updated drawing after each right-click or right-drag. */
   readonly drawingChange = output<BoardDrawing>();
 
@@ -298,6 +372,42 @@ export class ChessBoard {
   protected readonly dragFrom = signal<string | null>(null);
   /** Square the pointer is over during a right-drag, for the preview arrow. */
   private readonly dragOver = signal<string | null>(null);
+
+  /** The placed move tag under the pointer, by ply. */
+  protected readonly hoveredTag = signal<number | null>(null);
+
+  /** The placed move whose arrow is shown: the one hovered, else the one the opener points at. */
+  protected readonly shownTagPly = computed(() => this.hoveredTag() ?? this.activeMoveTag());
+
+  /** The tags grouped by square and placed over the grid as the viewer sees it. */
+  protected readonly tagGroups = computed<RenderedTagGroup[]>(() => {
+    const groups = new Map<number, RenderedTagGroup>();
+    for (const tag of this.moveTags()) {
+      const index = gridIndex(tag.square, this.orientation());
+      if (index === null) {
+        continue;
+      }
+      const group = groups.get(index) ?? {
+        left: `${(index % 8) * 12.5}%`,
+        top: `${Math.floor(index / 8) * 12.5}%`,
+        tags: [],
+      };
+      groups.set(index, {
+        ...group,
+        tags: [...group.tags, { ...tag, background: MOVE_TAG_COLORS[tag.when].tag }],
+      });
+    }
+    return [...groups.values()];
+  });
+
+  /** The arrow of the placed move being shown, in its tag's color. */
+  protected readonly tagArrow = computed(() => {
+    const ply = this.shownTagPly();
+    const tag = ply === null ? undefined : this.moveTags().find((t) => t.ply === ply);
+    return tag
+      ? { ...this.renderArrow(tag.from, tag.to), color: MOVE_TAG_COLORS[tag.when].arrow }
+      : null;
+  });
 
   /** Resolved highlight color: the override when set, else the divergent purple. */
   protected readonly highlightHue = computed(() => this.highlightColor() ?? DIVERGENT_MOVE_COLOR);

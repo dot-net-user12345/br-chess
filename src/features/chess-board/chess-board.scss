@@ -95,3 +95,43 @@
     object-fit: contain;
   }
 }
+
+// Placed moves: a layer of tags over the board, each square's tags stacked from
+// its top edge. Only the tags themselves take the pointer, for hovering.
+.chess-board__tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.chess-board__tag-group {
+  position: absolute;
+  width: 12.5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2cqw;
+  padding-top: 0.3cqw;
+  box-sizing: border-box;
+}
+
+.chess-board__tag {
+  max-width: 92%;
+  box-sizing: border-box;
+  padding: 0.1cqw 0.6cqw;
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  border-radius: 0.4cqw;
+  // Dark text on the baby blue and light green tags (well past AA on both).
+  color: #102030;
+  font: 600 1.5cqw / 1.25 system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.chess-board__tag--active {
+  border-color: #102030;
+  box-shadow: 0 0 0 1px #102030;
+}

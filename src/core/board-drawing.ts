@@ -174,12 +174,71 @@ export interface BoardDrawing {
   readonly squareColors?: Readonly<Record<string, DrawingColor>>;
   /** Each marked square's mark, where it isn't the default fill. */
   readonly squareMarks?: Readonly<Record<string, SquareMark>>;
+  /**
+   * Other moves of the line placed on this board, by ply, ascending: each shown
+   * as a small tag that draws the move's arrow when hovered. Absent for none.
+   */
+  readonly moves?: readonly number[];
 }
 
 export const EMPTY_DRAWING: BoardDrawing = { squares: [], arrows: [] };
 
 export function isEmptyDrawing(drawing: BoardDrawing | null | undefined): boolean {
-  return !drawing || (drawing.squares.length === 0 && drawing.arrows.length === 0);
+  return (
+    !drawing ||
+    (drawing.squares.length === 0 &&
+      drawing.arrows.length === 0 &&
+      (drawing.moves ?? []).length === 0)
+  );
+}
+
+/** The moves placed on a drawing's board, by ply. */
+export function placedMoves(drawing: BoardDrawing | null | undefined): readonly number[] {
+  return drawing?.moves ?? [];
+}
+
+/** Places the move at `ply` on the board, or takes it off when it's already there. */
+export function togglePlacedMove(drawing: BoardDrawing, ply: number): BoardDrawing {
+  const current = placedMoves(drawing);
+  const next = current.includes(ply)
+    ? current.filter((p) => p !== ply)
+    : [...current, ply].sort((a, b) => a - b);
+  const { moves: _dropped, ...rest } = drawing;
+  return next.length > 0 ? { ...rest, moves: next } : rest;
+}
+
+/** One move of a line, for working out where its placed tag sits. */
+export interface PlacedMoveSource {
+  readonly from: string | null;
+  readonly to: string | null;
+}
+
+/**
+ * The square a placed move's tag sits on, seen from the board at `currentPly`.
+ * A future move's tag sits on the square it lands on. A past move's tag follows
+ * the piece that made it through the moves since, to where that piece stands
+ * now; if it was captured, the tag stays on the square the move landed on.
+ * `moves` is keyed by ply. Null when the move isn't known.
+ */
+export function placedMoveSquare(
+  moves: ReadonlyMap<number, PlacedMoveSource>,
+  ply: number,
+  currentPly: number,
+): string | null {
+  const landed = moves.get(ply)?.to ?? null;
+  if (!landed || ply >= currentPly) {
+    return landed;
+  }
+  let square = landed;
+  for (let p = ply + 1; p <= currentPly; p++) {
+    const move = moves.get(p);
+    if (move?.from === square && move.to) {
+      square = move.to;
+    } else if (move?.to === square) {
+      return landed;
+    }
+  }
+  return square;
 }
 
 /** The color a colored square is drawn in. */
@@ -295,7 +354,8 @@ function withSquareMarks(
  * key — used to name its rendered image. '' for an empty drawing.
  */
 export function drawingKey(drawing: BoardDrawing | null | undefined): string {
-  if (isEmptyDrawing(drawing) || !drawing) {
+  // Placed moves are only shown on the live board, never in a rendered image.
+  if (!drawing || (drawing.squares.length === 0 && drawing.arrows.length === 0)) {
     return '';
   }
   // Default-colored marks keep their pre-color spelling, so images already

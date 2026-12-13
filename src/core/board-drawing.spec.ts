@@ -7,6 +7,10 @@ import {
   isEmptyDrawing,
   sanitizeArrowLabel,
   outlinePiece,
+  placedMoves,
+  placedMoveSquare,
+  PlacedMoveSource,
+  togglePlacedMove,
   squareAt,
   squareMarkKind,
   squareColor,
@@ -163,5 +167,45 @@ describe('board drawing', () => {
       '/g1f3~dashed',
     );
     expect(drawingKey(solid)).toBe('/g1f3:red');
+  });
+
+  it('places moves on a board and takes them off again, kept in ply order', () => {
+    const placed = togglePlacedMove(togglePlacedMove(EMPTY_DRAWING, 9), 1);
+    expect(placedMoves(placed)).toEqual([1, 9]);
+    expect(isEmptyDrawing(placed)).toBe(false);
+    // Placed moves are never part of a rendered image's key.
+    expect(drawingKey(placed)).toBe('');
+    const removed = togglePlacedMove(togglePlacedMove(placed, 1), 9);
+    expect(removed).toEqual(EMPTY_DRAWING);
+    expect(isEmptyDrawing(removed)).toBe(true);
+  });
+
+  it('keeps placed moves while squares and arrows are drawn', () => {
+    const placed = togglePlacedMove(EMPTY_DRAWING, 3);
+    expect(placedMoves(toggleArrow(toggleSquare(placed, 'e4'), 'g1', 'f3'))).toEqual([3]);
+  });
+
+  it('puts a placed move where its piece now stands, or where it lands for a later move', () => {
+    // 1. d4 Nf6 2. Bf4 g6 3. Qd2 Bg7 4. Bh6 Bxh6 5. Qxh6
+    const moves = new Map<number, PlacedMoveSource>([
+      [1, { from: 'd2', to: 'd4' }],
+      [2, { from: 'g8', to: 'f6' }],
+      [3, { from: 'c1', to: 'f4' }],
+      [4, { from: 'g7', to: 'g6' }],
+      [5, { from: 'd1', to: 'd2' }],
+      [6, { from: 'f8', to: 'g7' }],
+      [7, { from: 'f4', to: 'h6' }],
+      [8, { from: 'g7', to: 'h6' }],
+      [9, { from: 'd2', to: 'h6' }],
+    ]);
+    // The pawn that played d4 is still there.
+    expect(placedMoveSquare(moves, 1, 9)).toBe('d4');
+    // The queen that played Qd2 has since gone to h6.
+    expect(placedMoveSquare(moves, 5, 9)).toBe('h6');
+    // The bishop that played Bf4 was captured on h6, so its tag stays on f4.
+    expect(placedMoveSquare(moves, 3, 9)).toBe('f4');
+    // A later move sits where it lands.
+    expect(placedMoveSquare(moves, 9, 4)).toBe('h6');
+    expect(placedMoveSquare(moves, 42, 4)).toBeNull();
   });
 });
