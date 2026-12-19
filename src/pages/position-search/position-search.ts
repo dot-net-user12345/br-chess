@@ -28,6 +28,9 @@ import { BoardOrientation, GamePosition } from '../../core/chess-models';
 import { ChessService } from '../../core/chess-service';
 import {
   moveLabel,
+  moveMatches,
+  MoveQuery,
+  moveQueryKey,
   patternMatches,
   pgnMatches,
   SearchLine,
@@ -42,6 +45,7 @@ import {
   FileScopeDialogData,
 } from '../../features/file-scope-dialog/file-scope-dialog';
 import { LineMoves } from '../../features/line-moves/line-moves';
+import { MoveFilter } from '../../features/move-filter/move-filter';
 import { PositionFilterBar } from '../../features/position-filter-dialog/position-filter-bar';
 
 /** A move the filter matched: one whose board has its pieces in place, or that ends its PGN. */
@@ -84,9 +88,10 @@ interface SavedOrder {
 
 /**
  * Searches every PGN grid file of one orientation and shows the matching
- * boards across the whole page. Two filters, one at a time: by position, the
+ * boards across the whole page. Three filters, one at a time: by position, the
  * moves whose board has the filter's pieces in place; by PGN, the board each
- * line reaches after opening with those moves. A board opens the large view
+ * line reaches after opening with those moves; by move, every time one move is
+ * played. A board opens the large view
  * beside its line's moves; resting on one previews the line.
  */
 @Component({
@@ -104,6 +109,7 @@ interface SavedOrder {
     OverlayModule,
     ChessBoard,
     LineMoves,
+    MoveFilter,
     PositionFilterBar,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -153,9 +159,15 @@ export class PositionSearch {
     return filter && 'sans' in filter ? filter.sans : null;
   });
 
-  /** Whether either filter is in force. */
+  /** One move to find each time it is played; the third filter. */
+  protected readonly moveQuery = signal<MoveQuery | null>(null);
+
+  /** Whether any filter is in force. */
   protected readonly active = computed(
-    () => this.pgnSans() !== null || Object.keys(this.pattern()).length > 0,
+    () =>
+      this.pgnSans() !== null ||
+      this.moveQuery() !== null ||
+      Object.keys(this.pattern()).length > 0,
   );
 
   /**
@@ -193,16 +205,21 @@ export class PositionSearch {
    * moves, at the board after the last of them. By position, each line's moves
    * where the filter's pieces come into place — the first of each run of
    * matching moves, so a position held for many moves shows once rather than
-   * at every move.
+   * at every move. By move, the board after each time the line plays it.
    */
   protected readonly groups = computed<ResultGroup[]>(() => {
     const sans = this.pgnSans();
+    const query = this.moveQuery();
     const pattern = this.pattern();
     if (!this.active()) {
       return [];
     }
     return this.lines().flatMap((line) => {
-      const matches = sans ? pgnMatches(line, sans) : patternMatches(line, pattern);
+      const matches = sans
+        ? pgnMatches(line, sans)
+        : query
+          ? moveMatches(line, query)
+          : patternMatches(line, pattern);
       const tiles = matches.map((position) => resultTile(line, position));
       return tiles.length > 0 ? [{ key: `${line.fileId}:${line.entryId}`, line, tiles }] : [];
     });
@@ -211,11 +228,15 @@ export class PositionSearch {
   /**
    * Multi step notes whose position has the filter's pieces in place, by
    * path. Only the position filter finds them; notes have no moves of their own
-   * to open with a PGN.
+   * to open with a PGN or to play the move.
    */
   protected readonly noteMatches = computed(() => {
     const pattern = this.pattern();
-    if (this.pgnSans() !== null || Object.keys(pattern).length === 0) {
+    if (
+      this.pgnSans() !== null ||
+      this.moveQuery() !== null ||
+      Object.keys(pattern).length === 0
+    ) {
       return [];
     }
     return this.store
@@ -241,7 +262,12 @@ export class PositionSearch {
       return '';
     }
     const sans = this.pgnSans();
-    const filter = sans ? `pgn:${sans.join(' ')}` : patternToFen(this.pattern());
+    const query = this.moveQuery();
+    const filter = sans
+      ? `pgn:${sans.join(' ')}`
+      : query
+        ? `move:${moveQueryKey(query)}`
+        : patternToFen(this.pattern());
     return `${this.orientation()}|${filter}`;
   });
 
@@ -305,13 +331,16 @@ export class PositionSearch {
       return 'PGN filter: not a valid PGN yet.';
     }
     if (!this.active()) {
-      return `Place pieces with Filter by position, or type moves into Filter by PGN, to find them in your ${side} files.`;
+      return `Place pieces with Filter by position, type moves into Filter by PGN, or name one move with Filter by move, to find them in your ${side} files.`;
     }
     const groups = this.groups();
     const moves = groups.reduce((sum, group) => sum + group.tiles.length, 0);
     if (moves === 0) {
-      return this.pgnSans()
-        ? `No line in your ${side} files opens with those moves.`
+      if (this.pgnSans()) {
+        return `No line in your ${side} files opens with those moves.`;
+      }
+      return this.moveQuery()
+        ? `No line in your ${side} files plays that move.`
         : `No move in your ${side} files has those pieces in place.`;
     }
     const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -340,10 +369,11 @@ export class PositionSearch {
   protected readonly menuIndex = signal(-1);
 
   constructor() {
-    // The two filters are one at a time: typing a PGN puts the position aside.
+    // The filters are one at a time: typing a PGN puts the others aside.
     this.pgnControl.valueChanges.pipe(takeUntilDestroyed()).subscribe((text) => {
       if (text.trim().length > 0) {
         this.pattern.set({});
+        this.moveQuery.set(null);
       }
     });
     effect(() => writeExcluded(this.excluded()));
@@ -382,10 +412,20 @@ export class PositionSearch {
     this.peek.set(null);
   }
 
-  /** Applies a position from the filter dialog, which clears the PGN filter. */
+  /** Applies a position from the filter dialog, which clears the other filters. */
   protected setPattern(pattern: PositionPattern): void {
     this.pattern.set(pattern);
     if (Object.keys(pattern).length > 0) {
+      this.pgnControl.setValue('');
+      this.moveQuery.set(null);
+    }
+  }
+
+  /** Applies the move filter, which clears the other filters. */
+  protected setMoveQuery(query: MoveQuery | null): void {
+    this.moveQuery.set(query);
+    if (query) {
+      this.pattern.set({});
       this.pgnControl.setValue('');
     }
   }

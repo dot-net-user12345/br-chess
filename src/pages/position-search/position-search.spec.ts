@@ -71,6 +71,7 @@ describe('PositionSearch', () => {
       restoreOrder(): void;
       pgnControl: { setValue(text: string): void; value: string };
       setPattern(pattern: Record<string, string>): void;
+      setMoveQuery(query: unknown): void;
       view: { set(view: 'grid' | 'large'): void };
       largeMode: { set(mode: 'single' | 'row'): void };
       open(group: unknown, ply: number): void;
@@ -145,6 +146,43 @@ describe('PositionSearch', () => {
     page.pgnControl.setValue('1. d4 Qq9');
     expect(page.groups()).toEqual([]);
     expect(page.status()).toBe('PGN filter: not a valid PGN yet.');
+  });
+
+  it('filters by one move, named by notation or by piece and squares', () => {
+    const { fixture, page } = setup();
+    const element = fixture.nativeElement as HTMLElement;
+    const type = (selector: string, text: string) => {
+      const input = element.querySelector(selector) as HTMLInputElement;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const captions = () => page.groups().map((g) => g.tiles.map((t) => t.caption));
+
+    type('[formcontrolname="notation"]', 'Nf3');
+    expect(captions()).toEqual([['2. Nf3'], ['2. Nf3']]);
+    type('[formcontrolname="notation"]', '1... Nf6');
+    expect(captions()).toEqual([['1… Nf6']]);
+    expect(page.status()).toBe('1 move in 1 line of your White files.');
+
+    // By squares: any knight landing on f6.
+    (element.querySelectorAll('.move-filter mat-button-toggle button')[1] as HTMLElement).click();
+    fixture.detectChanges();
+    type('[formcontrolname="piece"]', 'n');
+    type('[formcontrolname="to"]', 'f6');
+    expect(captions()).toEqual([['1… Nf6'], ['2… Nf6']]);
+    type('[formcontrolname="from"]', 'z1');
+    expect(page.groups()).toEqual([]);
+    expect(element.querySelector('[formcontrolname="from"]')?.getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+
+    // Another filter clears the move's fields.
+    type('[formcontrolname="from"]', 'g8');
+    page.setPattern({ f3: 'N' });
+    fixture.detectChanges();
+    expect((element.querySelector('[formcontrolname="piece"]') as HTMLInputElement).value).toBe('');
+    expect(page.groups().map((g) => g.line.title)).toEqual(['Italian › Line 1', 'London › Line 2']);
   });
 
   it('keeps one filter at a time, each clearing the other', () => {

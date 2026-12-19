@@ -116,3 +116,103 @@ function firstOfRuns(line: SearchLine, matches: (fen: string) => boolean): GameP
   }
   return found;
 }
+
+/** A piece as a move's letter: `P` for a pawn, though SAN leaves a pawn's letter out. */
+export type MovePiece = 'K' | 'Q' | 'R' | 'B' | 'N' | 'P';
+
+/**
+ * One move to find. By notation, its SAN, and optionally which move of the
+ * game it must be (`5. Qd2` is White's fifth; `5… O-O` Black's). By squares,
+ * the piece that moves and where from and to, each left out for any.
+ */
+export type MoveQuery =
+  | { readonly kind: 'san'; readonly san: string; readonly ply: number | null }
+  | {
+      readonly kind: 'squares';
+      readonly piece: MovePiece | null;
+      readonly from: string | null;
+      readonly to: string | null;
+    };
+
+const SAN = /^(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=[QRBN])?)$/;
+const SQUARE = /^[a-h][1-8]$/;
+const MOVE_NUMBER = /^(\d+)\s*(\.\.\.|…|\.)\s*/;
+
+/**
+ * Reads typed notation such as `Nf3`, `exd5+`, `0-0`, `e8Q`, `1. e4` or
+ * `5... O-O`; null when it isn't one move. Checks and `!`/`?` marks are
+ * ignored, on either side.
+ */
+export function parseMoveNotation(text: string): MoveQuery | null {
+  let rest = text.trim();
+  let ply: number | null = null;
+  const number = MOVE_NUMBER.exec(rest);
+  if (number) {
+    const moveNumber = Number(number[1]);
+    if (moveNumber < 1) {
+      return null;
+    }
+    ply = number[2] === '.' ? moveNumber * 2 - 1 : moveNumber * 2;
+    rest = rest.slice(number[0].length);
+  }
+  const san = normalizeSan(rest);
+  return SAN.test(san) ? { kind: 'san', san, ply } : null;
+}
+
+/** A piece's letter, either case; null when it isn't one. */
+export function parsePieceLetter(text: string): MovePiece | null {
+  const letter = text.trim().toUpperCase();
+  return /^[KQRBNP]$/.test(letter) ? (letter as MovePiece) : null;
+}
+
+/** A square such as `e4`, either case; null when it isn't one. */
+export function parseSquare(text: string): string | null {
+  const square = text.trim().toLowerCase();
+  return SQUARE.test(square) ? square : null;
+}
+
+/** The piece that makes a move, from its SAN: the king when castling, a pawn when unlettered. */
+export function movePiece(san: string): MovePiece {
+  if (san.startsWith('O-O')) {
+    return 'K';
+  }
+  const letter = san[0];
+  return letter === 'K' || letter === 'Q' || letter === 'R' || letter === 'B' || letter === 'N'
+    ? letter
+    : 'P';
+}
+
+/** Every move of the line that is the query's move — each time it is played. */
+export function moveMatches(line: SearchLine, query: MoveQuery): GamePosition[] {
+  return line.positions.filter((position) => {
+    if (position.san === null) {
+      return false;
+    }
+    if (query.kind === 'san') {
+      return (
+        normalizeSan(position.san) === query.san && (query.ply === null || position.ply === query.ply)
+      );
+    }
+    return (
+      (query.piece === null || movePiece(position.san) === query.piece) &&
+      (query.from === null || position.from === query.from) &&
+      (query.to === null || position.to === query.to)
+    );
+  });
+}
+
+/** The query as one string, e.g. `san:3:Nf3` or `squares:N:g1:-`, to key a saved order by. */
+export function moveQueryKey(query: MoveQuery): string {
+  return query.kind === 'san'
+    ? `san:${query.ply ?? '-'}:${query.san}`
+    : `squares:${query.piece ?? '-'}:${query.from ?? '-'}:${query.to ?? '-'}`;
+}
+
+/** SAN without check marks or `!`/`?`, with zeros castling as O's and `=` before a promotion. */
+function normalizeSan(san: string): string {
+  return san
+    .trim()
+    .replace(/[+#!?]+$/, '')
+    .replace(/^0-0(-0)?$/, (castle) => castle.replace(/0/g, 'O'))
+    .replace(/^([a-h](?:x[a-h])?[18])([QRBN])$/, '$1=$2');
+}

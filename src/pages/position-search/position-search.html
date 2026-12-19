@@ -17,7 +17,7 @@
         <span>({{ scopeCount() }})</span>
       }
     </button>
-    <!-- One filter at a time: applying either clears the other. -->
+    <!-- One filter at a time: applying any clears the others. -->
     <app-position-filter-bar
       [pattern]="pattern()"
       (patternChange)="setPattern($event)"
@@ -48,6 +48,7 @@
         <mat-icon matSuffix class="search__pgn-icon">filter_list</mat-icon>
       }
     </mat-form-field>
+    <app-move-filter [query]="moveQuery()" (queryChange)="setMoveQuery($event)" />
     <span class="search__spacer"></span>
     <mat-button-toggle-group
       aria-label="Board size"
