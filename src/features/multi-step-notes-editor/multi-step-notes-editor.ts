@@ -35,6 +35,7 @@ import { FileTitleField } from '../file-title-field/file-title-field';
 import { BoardSetup } from '../position-filter-dialog/board-setup';
 import { DiagramPickerDialog } from './diagram-picker-dialog';
 import { MovePickerDialog } from './move-picker-dialog';
+import { BoardMove, upcomingMoves } from '../../core/board-assets';
 
 /** A note's picked move, resolved to the line and board it points at. */
 interface NoteMove {
@@ -42,6 +43,8 @@ interface NoteMove {
   /** Null when its file, line or move has since been deleted. */
   readonly line: SearchLine | null;
   readonly position: GamePosition | null;
+  /** The line's next moves after this one, shown as brown arrows. */
+  readonly next: readonly BoardMove[];
   readonly caption: string;
 }
 
@@ -132,6 +135,7 @@ export class MultiStepNotesEditor {
             ref,
             line: position ? line : null,
             position,
+            next: line && position ? upcomingMoves(line.positions, position.ply) : [],
             caption: position ? moveLabel(position) : 'Move no longer exists',
           };
         }),

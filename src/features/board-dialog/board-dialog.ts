@@ -35,6 +35,7 @@ import { ConfirmDialog, ConfirmDialogData } from '../confirm-dialog/confirm-dial
 import { imageFilesIn } from '../../shared/image-drop';
 import { MoveImages } from './move-images';
 import { LineMove, LineMoves } from '../line-moves/line-moves';
+import { upcomingMoves } from '../../core/board-assets';
 
 /** One board position the dialog can display. */
 export interface BoardDialogTile {
@@ -197,6 +198,7 @@ export interface BoardDialogData {
             [caption]="current().caption"
             [from]="current().from"
             [to]="current().to"
+            [nextMoves]="nextMoves()"
             [highlighted]="current().highlighted ?? false"
             [orientation]="orientation()"
             [drawing]="currentDrawing()"
@@ -579,6 +581,8 @@ export class BoardDialog {
   );
   protected readonly orientation = signal<BoardOrientation>(this.data.orientation ?? 'white');
   protected readonly current = computed(() => this.data.tiles[this.index()]);
+  /** The line's next moves after the current board, shown as brown arrows. */
+  protected readonly nextMoves = computed(() => upcomingMoves(this.data.tiles, this.index()));
   protected readonly hasPrev = computed(() => this.index() > 0);
   protected readonly hasNext = computed(() => this.index() < this.data.tiles.length - 1);
 

@@ -28,6 +28,40 @@ export const SQUARE_SIZE = 45;
 export const MOVE_ARROW_COLOR = 'rgba(255, 145, 0, 0.85)';
 
 /**
+ * Color of the arrows showing the next moves of the line after a board's
+ * position. Drawn by the board itself, like the move arrow, never as part of
+ * the user's drawing.
+ */
+export const NEXT_MOVE_COLOR = 'rgba(121, 72, 38, 0.9)';
+
+/** How many of the line's next moves a board shows as arrows. */
+export const NEXT_MOVE_COUNT = 2;
+
+/** A next-move arrow's stem, at the board's natural size: 1px wide, dashed. */
+export const NEXT_MOVE_STEM_WIDTH = 1;
+export const NEXT_MOVE_STEM_DASH: readonly number[] = [4, 3];
+
+/** A move as the squares it goes from and to. */
+export interface BoardMove {
+  readonly from: string;
+  readonly to: string;
+}
+
+/**
+ * The moves played after the board at `index` of a line, at most
+ * {@link NEXT_MOVE_COUNT}: two, one when only one more move follows, none at
+ * the line's last move. `boards` runs in move order, one per ply.
+ */
+export function upcomingMoves(
+  boards: readonly { readonly from: string | null; readonly to: string | null }[],
+  index: number,
+): BoardMove[] {
+  return boards
+    .slice(index + 1, index + 1 + NEXT_MOVE_COUNT)
+    .flatMap(({ from, to }) => (from && to ? [{ from, to }] : []));
+}
+
+/**
  * Arrow, outline, and drop-shadow color marking a move that diverges from the
  * line a PGN is compared against. Shared by the live board and the exported PNG.
  */

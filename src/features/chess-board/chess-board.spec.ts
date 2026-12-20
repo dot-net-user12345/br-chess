@@ -90,3 +90,28 @@ describe('ChessBoard arrow numbers', () => {
     );
   });
 });
+
+describe('ChessBoard next moves', () => {
+  it('draws a brown arrow with a 1px dashed stem for each next move', () => {
+    const fixture = TestBed.createComponent(ChessBoard);
+    fixture.componentRef.setInput('fen', START_FEN);
+    fixture.componentRef.setInput('caption', 'Start');
+    fixture.componentRef.setInput('nextMoves', [
+      { from: 'e2', to: 'e4' },
+      { from: 'e7', to: 'e5' },
+    ]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const stems = host.querySelectorAll('.chess-board__next-move');
+    expect(stems.length).toBe(2);
+    expect(stems[0].getAttribute('stroke-width')).toBe('1');
+    expect(stems[0].getAttribute('stroke-dasharray')).toBe('4 3');
+    expect(stems[0].getAttribute('vector-effect')).toBe('non-scaling-stroke');
+    expect(host.getAttribute('aria-label')).toBe('Start; next moves e2 to e4, then e7 to e5');
+
+    fixture.componentRef.setInput('nextMoves', []);
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.chess-board__next-move').length).toBe(0);
+    expect(host.getAttribute('aria-label')).toBe('Start');
+  });
+});

@@ -13,11 +13,15 @@ import { ChessService } from '../../core/chess-service';
 import { BoardOrientation, PieceCode } from '../../core/chess-models';
 import {
   arrowLabelBadge,
+  BoardMove,
   DIVERGENT_MOVE_COLOR,
   fileLabels,
   flipPoint,
   moveArrowGeometry,
   MOVE_ARROW_COLOR,
+  NEXT_MOVE_COLOR,
+  NEXT_MOVE_STEM_DASH,
+  NEXT_MOVE_STEM_WIDTH,
   pieceAssetPath,
   PIECE_OUTLINE_DASH,
   PIECE_OUTLINE_SIZE,
@@ -147,7 +151,8 @@ const PIECE_NAMES: Record<string, string> = {
 /**
  * Renders a single chess position (from a FEN) as an 8x8 grid of piece images,
  * labeled with its rank and file coordinates, with an optional move arrow from
- * the `from` square to the `to` square, and
+ * the `from` square to the `to` square, brown arrows with thin dashed stems for
+ * the line's next moves, and
  * any user drawing (marked squares and lines) laid over it. When `drawable`,
  * right-clicking a square marks it — tinted or crossed with an X — and
  * right-dragging draws an arrow between two squares, either solid or a
@@ -194,6 +199,7 @@ const PIECE_NAMES: Record<string, string> = {
     }
     @if (
       arrow() ||
+      nextArrows().length > 0 ||
       drawnArrows().length > 0 ||
       crosses().length > 0 ||
       outlines().length > 0 ||
@@ -239,6 +245,22 @@ const PIECE_NAMES: Record<string, string> = {
             stroke-linecap="round"
           />
           <polygon [attr.points]="arrow.headPoints" [attr.fill]="arrowColor()" />
+        }
+        <!-- The line's next moves: a 1px dashed stem at any board size, and a solid head. -->
+        @for (next of nextArrows(); track $index) {
+          <line
+            class="chess-board__next-move"
+            [attr.x1]="next.shaftFrom.x"
+            [attr.y1]="next.shaftFrom.y"
+            [attr.x2]="next.shaftTo.x"
+            [attr.y2]="next.shaftTo.y"
+            [attr.stroke]="nextMoveColor"
+            [attr.stroke-width]="nextMoveStemWidth"
+            [attr.stroke-dasharray]="nextMoveStemDash"
+            vector-effect="non-scaling-stroke"
+            stroke-linecap="butt"
+          />
+          <polygon [attr.points]="next.headPoints" [attr.fill]="nextMoveColor" />
         }
         @for (drawn of drawnArrows(); track $index) {
           @if (drawn.outlinePoints) {
@@ -343,6 +365,13 @@ export class ChessBoard {
   readonly drawArrowLabel = input<string>('');
   /** The mark a right-clicked square is given: a fill or an X. */
   readonly drawSquareMark = input<SquareMark>(DEFAULT_SQUARE_MARK);
+
+  /**
+   * The line's next moves after this position, drawn as brown arrows: up to
+   * two, fewer near the end of the line. Not part of the drawing, so they
+   * can't be edited here.
+   */
+  readonly nextMoves = input<readonly BoardMove[]>([]);
 
   /** Other moves of the line placed on this board, each a tag at the top of its square. */
   readonly moveTags = input<readonly BoardMoveTag[]>([]);
@@ -474,8 +503,20 @@ export class ChessBoard {
 
   protected readonly ariaLabel = computed(() => {
     const base = this.caption() || 'Chess position';
-    return this.highlighted() ? `${base} (differs from compared line)` : base;
+    const label = this.highlighted() ? `${base} (differs from compared line)` : base;
+    const next = this.nextMoves().map((move) => `${move.from} to ${move.to}`);
+    return next.length > 0
+      ? `${label}; next ${next.length === 1 ? 'move' : 'moves'} ${next.join(', then ')}`
+      : label;
   });
+
+  protected readonly nextMoveColor = NEXT_MOVE_COLOR;
+  protected readonly nextMoveStemWidth = NEXT_MOVE_STEM_WIDTH;
+  protected readonly nextMoveStemDash = NEXT_MOVE_STEM_DASH.join(' ');
+
+  protected readonly nextArrows = computed<RenderedArrow[]>(() =>
+    this.nextMoves().map((move) => this.renderArrow(move.from, move.to)),
+  );
 
   protected readonly arrow = computed<RenderedArrow | null>(() => {
     const from = this.from();

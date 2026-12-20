@@ -1,4 +1,10 @@
-import { fileLabels, moveArrowGeometry, rankLabels, squareCenter } from './board-assets';
+import {
+  fileLabels,
+  moveArrowGeometry,
+  rankLabels,
+  squareCenter,
+  upcomingMoves,
+} from './board-assets';
 
 /** Distance between two points, in board units. */
 function gap(a: { x: number; y: number }, b: { x: number; y: number }): number {
@@ -49,5 +55,23 @@ describe('board coordinates', () => {
     const first = fileLabels('black').join('');
     expect(fileLabels('black').join('')).toBe(first);
     expect(fileLabels('white').join('')).toBe('abcdefgh');
+  });
+});
+
+describe('upcomingMoves', () => {
+  const line = [
+    { from: null, to: null },
+    { from: 'e2', to: 'e4' },
+    { from: 'e7', to: 'e5' },
+    { from: 'g1', to: 'f3' },
+  ];
+
+  it('gives the next two moves, then one, then none at the last move', () => {
+    expect(upcomingMoves(line, 0)).toEqual([
+      { from: 'e2', to: 'e4' },
+      { from: 'e7', to: 'e5' },
+    ]);
+    expect(upcomingMoves(line, 2)).toEqual([{ from: 'g1', to: 'f3' }]);
+    expect(upcomingMoves(line, 3)).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { BoardOrientation } from '../../core/chess-models';
 import { ChessBoard } from '../chess-board/chess-board';
+import { BoardMove } from '../../core/board-assets';
 
 /** One differing-move board from a PGN line. */
 export interface ComparisonBoard {
@@ -11,6 +12,8 @@ export interface ComparisonBoard {
   readonly caption: string;
   readonly from: string | null;
   readonly to: string | null;
+  /** The line's next moves after this one, shown as brown arrows. */
+  readonly next: readonly BoardMove[];
 }
 
 /** A single PGN line's differing moves, shown together. */
@@ -93,6 +96,7 @@ export interface ComparisonDialogData {
               [caption]="board.caption"
               [from]="board.from"
               [to]="board.to"
+              [nextMoves]="board.next"
               [highlighted]="true"
               [highlightColor]="current().color"
               [orientation]="orientation()"

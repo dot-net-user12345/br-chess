@@ -47,6 +47,7 @@ import {
 import { LineMoves } from '../../features/line-moves/line-moves';
 import { MoveFilter } from '../../features/move-filter/move-filter';
 import { PositionFilterBar } from '../../features/position-filter-dialog/position-filter-bar';
+import { BoardMove, upcomingMoves } from '../../core/board-assets';
 
 /** A move the filter matched: one whose board has its pieces in place, or that ends its PGN. */
 interface ResultTile {
@@ -55,6 +56,8 @@ interface ResultTile {
   readonly fen: string;
   readonly from: string | null;
   readonly to: string | null;
+  /** The line's next moves after this one, shown as brown arrows. */
+  readonly next: readonly BoardMove[];
   /** The user's colored squares and arrows for this move, if any. */
   readonly drawing: BoardDrawing | null;
   readonly caption: string;
@@ -566,6 +569,7 @@ function resultTile(line: SearchLine, position: GamePosition): ResultTile {
     fen: position.fen,
     from: position.from,
     to: position.to,
+    next: upcomingMoves(line.positions, position.ply),
     drawing: line.entry.drawings?.[position.ply] ?? null,
     caption,
     ariaLabel: `${caption}, ${line.title}`,

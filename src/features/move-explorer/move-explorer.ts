@@ -35,6 +35,7 @@ import { BoardDrawing, UploadedImage } from '../../core/workspace-models';
 import { BoardDialog, BoardDialogTile } from '../board-dialog/board-dialog';
 import { ChessBoard } from '../chess-board/chess-board';
 import { PositionFilterBar } from '../position-filter-dialog/position-filter-bar';
+import { BoardMove, upcomingMoves } from '../../core/board-assets';
 
 /** One line the explorer lists as a column of clickable moves. */
 export interface MoveExplorerLine {
@@ -90,6 +91,8 @@ interface PinnedBoard {
   readonly from: string | null;
   readonly to: string | null;
   readonly ply: number;
+  /** The line's next moves after this one, shown as brown arrows. */
+  readonly next: readonly BoardMove[];
   /** `5… O-O` — the move itself; the group it sits in names the line. */
   readonly move: string;
   /** Screen-reader name, which needs the owning line to be unambiguous. */
@@ -466,6 +469,7 @@ export class MoveExplorer {
           fen: position.fen,
           from: position.from,
           to: position.to,
+          next: upcomingMoves(line.positions, position.ply),
           move,
           ariaLabel: `${line.label}, ${move}`,
           drawing: line.drawings[position.ply] ?? null,

@@ -32,7 +32,7 @@ import {
   PgnGridFileNode,
   UploadedImage,
 } from '../../core/workspace-models';
-import { COMPARISON_PALETTE } from '../../core/board-assets';
+import { COMPARISON_PALETTE, upcomingMoves } from '../../core/board-assets';
 import {
   comparisonIndex,
   deviationPlies,
@@ -655,7 +655,13 @@ export class PgnGridEditor {
     if (!position) {
       return null;
     }
-    return { fen: position.fen, caption: this.caption(position), from: position.from, to: position.to };
+    return {
+      fen: position.fen,
+      caption: this.caption(position),
+      from: position.from,
+      to: position.to,
+      next: upcomingMoves(positions, ply),
+    };
   }
 
   /** Like {@link boardAt}, but prefixes the caption with the owning file's name. */

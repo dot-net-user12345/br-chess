@@ -20,6 +20,7 @@ import { MoveRef } from '../../core/workspace-models';
 import { WorkspaceStore } from '../../core/workspace-store';
 import { ChessBoard } from '../chess-board/chess-board';
 import { PositionFilterBar } from '../position-filter-dialog/position-filter-bar';
+import { BoardMove, upcomingMoves } from '../../core/board-assets';
 
 /** How the moves are searched for. */
 type SearchMode = 'pgn' | 'fen' | 'position';
@@ -31,6 +32,8 @@ interface FoundMove {
   readonly fen: string;
   readonly from: string | null;
   readonly to: string | null;
+  /** The line's next moves after this one, shown as brown arrows. */
+  readonly next: readonly BoardMove[];
   readonly caption: string;
   readonly title: string;
   readonly orientation: 'white' | 'black';
@@ -124,6 +127,7 @@ const MAX_RESULTS = 60;
                   [caption]="move.caption + ', ' + move.title"
                   [from]="move.from"
                   [to]="move.to"
+                  [nextMoves]="move.next"
                   [orientation]="move.orientation"
                 />
                 <span class="picker__caption">
@@ -291,6 +295,7 @@ export class MovePickerDialog {
         fen: position.fen,
         from: position.from,
         to: position.to,
+        next: upcomingMoves(line.positions, position.ply),
         caption: moveLabel(position),
         title: line.title,
         orientation: line.orientation,

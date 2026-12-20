@@ -26,6 +26,7 @@ import { BoardDrawing, MiddleGamePlan, UploadedImage } from '../../core/workspac
 import { BoardDialog } from '../board-dialog/board-dialog';
 import { ChessBoard } from '../chess-board/chess-board';
 import { MiddleGamePlanPanel } from '../middle-game-plan/middle-game-plan';
+import { BoardMove, upcomingMoves } from '../../core/board-assets';
 
 interface BoardTile {
   readonly ply: number;
@@ -35,6 +36,8 @@ interface BoardTile {
   readonly san: string | null;
   readonly from: string | null;
   readonly to: string | null;
+  /** The game's next moves after this board, shown as brown arrows. */
+  readonly next: readonly BoardMove[];
 }
 
 /**
@@ -123,8 +126,9 @@ export class PgnContainer implements OnInit {
     if (!parsed.valid) {
       return [];
     }
-    return parsed.positions.map((position) => ({
+    return parsed.positions.map((position, index) => ({
       ply: position.ply,
+      next: upcomingMoves(parsed.positions, index),
       fen: position.fen,
       caption: this.captionFor(position.ply, position.moveNumber, position.color, position.san),
       san: position.san,

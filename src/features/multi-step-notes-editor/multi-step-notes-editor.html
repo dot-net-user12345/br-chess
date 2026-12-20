@@ -203,6 +203,7 @@
                         [caption]="move.caption + ', ' + line.title"
                         [from]="move.position.from"
                         [to]="move.position.to"
+                        [nextMoves]="move.next"
                         [orientation]="line.orientation"
                         [drawing]="line.entry.drawings?.[move.ref.ply] ?? null"
                       />
