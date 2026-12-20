@@ -47,6 +47,39 @@ export function patternToFen(pattern: PositionPattern): string {
 }
 
 /**
+ * Reads the board part of a FEN, as {@link patternToFen} writes it, back into
+ * a pattern: rank 8 first, a digit for that many squares left out, and `x` for
+ * a square that must be empty. Anything after the first space, such as a full
+ * FEN's side to move, is ignored. Null when it isn't eight ranks of eight
+ * squares.
+ */
+export function fenToPattern(fen: string): PositionPattern | null {
+  const ranks = fen.trim().split(/\s+/, 1)[0]?.split('/') ?? [];
+  if (ranks.length !== 8) {
+    return null;
+  }
+  const pattern: Record<string, PatternMark> = {};
+  for (const [row, text] of ranks.entries()) {
+    const rank = 8 - row;
+    let file = 0;
+    for (const char of text) {
+      if (/^[1-8]$/.test(char)) {
+        file += Number(char);
+      } else if (/^[KQRBNPkqrbnpx]$/.test(char) && file < 8) {
+        pattern[`${FILES[file]}${rank}`] = char as PatternMark;
+        file++;
+      } else {
+        return null;
+      }
+    }
+    if (file !== 8) {
+      return null;
+    }
+  }
+  return pattern;
+}
+
+/**
  * The pattern in reading order, pieces first, e.g.
  * `White knight on f3, black pawn on e5, d4 empty`.
  */
