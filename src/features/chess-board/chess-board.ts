@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { ChessService } from '../../core/chess-service';
+import { NextMovePreference } from '../../core/next-move-preference';
 import { BoardOrientation, PieceCode } from '../../core/chess-models';
 import {
   arrowLabelBadge,
@@ -19,7 +20,7 @@ import {
   flipPoint,
   moveArrowGeometry,
   MOVE_ARROW_COLOR,
-  NEXT_MOVE_COLOR,
+  NEXT_MOVE_COLORS,
   NEXT_MOVE_STEM_DASH,
   NEXT_MOVE_STEM_WIDTH,
   pieceAssetPath,
@@ -151,8 +152,8 @@ const PIECE_NAMES: Record<string, string> = {
 /**
  * Renders a single chess position (from a FEN) as an 8x8 grid of piece images,
  * labeled with its rank and file coordinates, with an optional move arrow from
- * the `from` square to the `to` square, brown arrows with thin dashed stems for
- * the line's next moves, and
+ * the `from` square to the `to` square, dashed arrows with hollow heads for the
+ * line's next moves (the next one green, the one after it teal), and
  * any user drawing (marked squares and lines) laid over it. When `drawable`,
  * right-clicking a square marks it — tinted or crossed with an X — and
  * right-dragging draws an arrow between two squares, either solid or a
@@ -246,7 +247,7 @@ const PIECE_NAMES: Record<string, string> = {
           />
           <polygon [attr.points]="arrow.headPoints" [attr.fill]="arrowColor()" />
         }
-        <!-- The line's next moves: a 1px dashed stem at any board size, and a solid head. -->
+        <!-- The line's next moves: a 3px dashed stem at any board size, and a hollow head. -->
         @for (next of nextArrows(); track $index) {
           <line
             class="chess-board__next-move"
@@ -254,13 +255,21 @@ const PIECE_NAMES: Record<string, string> = {
             [attr.y1]="next.shaftFrom.y"
             [attr.x2]="next.shaftTo.x"
             [attr.y2]="next.shaftTo.y"
-            [attr.stroke]="nextMoveColor"
+            [attr.stroke]="next.color"
             [attr.stroke-width]="nextMoveStemWidth"
             [attr.stroke-dasharray]="nextMoveStemDash"
             vector-effect="non-scaling-stroke"
             stroke-linecap="butt"
           />
-          <polygon [attr.points]="next.headPoints" [attr.fill]="nextMoveColor" />
+          <polygon
+            class="chess-board__next-move-head"
+            [attr.points]="next.headPoints"
+            fill="none"
+            [attr.stroke]="next.color"
+            [attr.stroke-width]="nextMoveStemWidth"
+            vector-effect="non-scaling-stroke"
+            stroke-linejoin="round"
+          />
         }
         @for (drawn of drawnArrows(); track $index) {
           @if (drawn.outlinePoints) {
@@ -339,6 +348,7 @@ const PIECE_NAMES: Record<string, string> = {
 })
 export class ChessBoard {
   private readonly chess = inject(ChessService);
+  private readonly nextMovePreference = inject(NextMovePreference);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly fen = input.required<string>();
@@ -367,8 +377,10 @@ export class ChessBoard {
   readonly drawSquareMark = input<SquareMark>(DEFAULT_SQUARE_MARK);
 
   /**
-   * The line's next moves after this position, drawn as brown arrows: up to
-   * two, fewer near the end of the line. Not part of the drawing, so they
+   * The line's next moves after this position, drawn as dashed arrows, the
+   * next one green and the one after it teal: up to
+   * two, fewer near the end of the line. None while the app-wide toggle in
+   * the header has them turned off. Not part of the drawing, so they
    * can't be edited here.
    */
   readonly nextMoves = input<readonly BoardMove[]>([]);
@@ -504,18 +516,26 @@ export class ChessBoard {
   protected readonly ariaLabel = computed(() => {
     const base = this.caption() || 'Chess position';
     const label = this.highlighted() ? `${base} (differs from compared line)` : base;
-    const next = this.nextMoves().map((move) => `${move.from} to ${move.to}`);
+    const next = this.shownNextMoves().map((move) => `${move.from} to ${move.to}`);
     return next.length > 0
       ? `${label}; next ${next.length === 1 ? 'move' : 'moves'} ${next.join(', then ')}`
       : label;
   });
 
-  protected readonly nextMoveColor = NEXT_MOVE_COLOR;
   protected readonly nextMoveStemWidth = NEXT_MOVE_STEM_WIDTH;
   protected readonly nextMoveStemDash = NEXT_MOVE_STEM_DASH.join(' ');
 
-  protected readonly nextArrows = computed<RenderedArrow[]>(() =>
-    this.nextMoves().map((move) => this.renderArrow(move.from, move.to)),
+  /** The next moves to draw: none while they're turned off app-wide. */
+  private readonly shownNextMoves = computed(() =>
+    this.nextMovePreference.shown() ? this.nextMoves() : [],
+  );
+
+  /** Each next move's arrow, colored by how far ahead it is. */
+  protected readonly nextArrows = computed(() =>
+    this.shownNextMoves().map((move, i) => ({
+      ...this.renderArrow(move.from, move.to),
+      color: NEXT_MOVE_COLORS[Math.min(i, NEXT_MOVE_COLORS.length - 1)],
+    })),
   );
 
   protected readonly arrow = computed<RenderedArrow | null>(() => {

@@ -27,19 +27,22 @@ export const SQUARE_SIZE = 45;
 /** Fill/stroke color for the move arrow drawn on generated board images. */
 export const MOVE_ARROW_COLOR = 'rgba(255, 145, 0, 0.85)';
 
-/**
- * Color of the arrows showing the next moves of the line after a board's
- * position. Drawn by the board itself, like the move arrow, never as part of
- * the user's drawing.
- */
-export const NEXT_MOVE_COLOR = 'rgba(121, 72, 38, 0.9)';
-
 /** How many of the line's next moves a board shows as arrows. */
 export const NEXT_MOVE_COUNT = 2;
 
-/** A next-move arrow's stem, at the board's natural size: 1px wide, dashed. */
-export const NEXT_MOVE_STEM_WIDTH = 1;
+/**
+ * A next-move arrow's line, at the board's natural size: 3px wide, dashed
+ * along the stem and unbroken around its hollow head. Drawn by the board
+ * itself, never as part of the user's drawing.
+ */
+export const NEXT_MOVE_STEM_WIDTH = 3;
 export const NEXT_MOVE_STEM_DASH: readonly number[] = [4, 3];
+
+/**
+ * The next-move arrows' colors, by how far ahead the move is: the next move
+ * green, the one after it teal.
+ */
+export const NEXT_MOVE_COLORS: readonly string[] = ['#76d35d', '#169c8c'];
 
 /** A move as the squares it goes from and to. */
 export interface BoardMove {

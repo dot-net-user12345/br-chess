@@ -5,14 +5,23 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth-service';
+import { NextMovePreference } from '../../core/next-move-preference';
 import { ThemeService } from '../../core/theme-service';
 import { LoginDialog } from '../../features/login-dialog/login-dialog';
 
 @Component({
   selector: 'app-header',
-  imports: [NgOptimizedImage, MatToolbarModule, MatButtonModule, MatIconModule, MatMenuModule],
+  imports: [
+    NgOptimizedImage,
+    MatToolbarModule,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
+  ],
   templateUrl: './header.html',
   styleUrl: './header.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,6 +32,8 @@ export class Header {
 
   readonly menuToggle = output<void>();
   protected readonly themeService = inject(ThemeService);
+  /** Whether boards show the line's next moves as arrows, everywhere in the app. */
+  protected readonly nextMoves = inject(NextMovePreference);
   protected readonly auth = inject(AuthService);
 
   /** Best available identity for the signed-in user, shown in the header. */

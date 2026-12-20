@@ -13,7 +13,7 @@ import {
   LIGHT_SQUARE,
   moveArrowGeometry,
   MOVE_ARROW_COLOR,
-  NEXT_MOVE_COLOR,
+  NEXT_MOVE_COLORS,
   NEXT_MOVE_STEM_DASH,
   NEXT_MOVE_STEM_WIDTH,
   SQUARE_SIZE,
@@ -60,8 +60,9 @@ function isNotFound(err: unknown): boolean {
  * Renders chess positions to PNG images and persists them to Cloud Storage.
  *
  * Each image shows the board, its rank/file coordinates, a colored arrow
- * from the move's origin to its destination square, and brown arrows for the
- * line's next two moves. Images are
+ * from the move's origin to its destination square, and dashed arrows with
+ * hollow heads for the line's next two moves: the next one green, the one
+ * after it teal. Images are
  * content-addressed by a hash of the position's
  * FEN and move (`moves/{hash}.png`), so a given position+move is rendered and
  * uploaded at most once and then reused across every entry, file, and save.
@@ -120,7 +121,7 @@ export class BoardImageService {
       // Only appended when something is drawn, so plain renders keep their keys.
       (drawn ? `|draw:${drawn}` : '') +
       // Only appended when the line goes on, so a line's last board keeps its key.
-      (next.length > 0 ? `|next:${next.map((move) => move.from + move.to).join(',')}` : '') +
+      (next.length > 0 ? `|next-v8:${next.map((move) => move.from + move.to).join(',')}` : '') +
       // Bumped whenever the render itself changes, so already-uploaded images at
       // the old appearance are re-rendered instead of reused. v4: the dashed
       // line lost its arrowhead for a ringed point at each end; v5: the default
@@ -218,9 +219,9 @@ export class BoardImageService {
     if (position.from && position.to) {
       this.drawArrow(ctx, position.from, position.to, highlighted ? DIVERGENT_MOVE_COLOR : MOVE_ARROW_COLOR, black);
     }
-    for (const move of next) {
-      this.drawNextMove(ctx, move, black);
-    }
+    next.forEach((move, i) =>
+      this.drawNextMove(ctx, move, NEXT_MOVE_COLORS[Math.min(i, NEXT_MOVE_COLORS.length - 1)], black),
+    );
     for (const arrow of drawing?.arrows ?? []) {
       const palette = DRAWING_COLORS[arrowColor(arrow)];
       this.drawArrow(
@@ -246,15 +247,15 @@ export class BoardImageService {
   }
 
   /**
-   * Labels the board's edge squares: rank numbers down the left file (top-left
-   * corner) and file letters along the bottom rank (bottom-right corner), both
-   * read from the viewer's side of the board.
+   * One of the line's next moves: a dashed stem — 3px at the board's natural
+   * size, scaled up with the image — into a hollow head.
    */
-  /**
-   * One of the line's next moves: a thin dashed stem — 1px at the board's
-   * natural size, scaled up with the image — into a solid brown head.
-   */
-  private drawNextMove(ctx: CanvasRenderingContext2D, move: BoardMove, black: boolean): void {
+  private drawNextMove(
+    ctx: CanvasRenderingContext2D,
+    move: BoardMove,
+    color: string,
+    black: boolean,
+  ): void {
     const arrow = moveArrowGeometry(move.from, move.to);
     const s = RENDER_SQUARE;
     const px = RENDER_SQUARE / SQUARE_SIZE;
@@ -263,8 +264,7 @@ export class BoardImageService {
     const shaftTo = at(arrow.shaftTo);
     const head = arrow.head.map(at);
     ctx.save();
-    ctx.strokeStyle = NEXT_MOVE_COLOR;
-    ctx.fillStyle = NEXT_MOVE_COLOR;
+    ctx.strokeStyle = color;
     ctx.lineWidth = NEXT_MOVE_STEM_WIDTH * px;
     ctx.lineCap = 'butt';
     ctx.setLineDash(NEXT_MOVE_STEM_DASH.map((length) => length * px));
@@ -272,15 +272,22 @@ export class BoardImageService {
     ctx.moveTo(shaftFrom.x * s, shaftFrom.y * s);
     ctx.lineTo(shaftTo.x * s, shaftTo.y * s);
     ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(head[0].x * s, head[0].y * s);
     ctx.lineTo(head[1].x * s, head[1].y * s);
     ctx.lineTo(head[2].x * s, head[2].y * s);
     ctx.closePath();
-    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 
+  /**
+   * Labels the board's edge squares: rank numbers down the left file (top-left
+   * corner) and file letters along the bottom rank (bottom-right corner), both
+   * read from the viewer's side of the board.
+   */
   private drawCoordinates(ctx: CanvasRenderingContext2D, orientation: BoardOrientation): void {
     const files = fileLabels(orientation);
     const ranks = rankLabels(orientation);

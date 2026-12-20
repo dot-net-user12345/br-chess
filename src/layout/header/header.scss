@@ -41,6 +41,11 @@
   flex: 1 1 auto;
 }
 
+// Pressed while the arrows are shown: a ring marks the on state beyond the icon.
+.next-moves-toggle[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
 .account {
   flex: none;
   max-width: 12rem;

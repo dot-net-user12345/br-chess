@@ -36,7 +36,7 @@ interface BoardTile {
   readonly san: string | null;
   readonly from: string | null;
   readonly to: string | null;
-  /** The game's next moves after this board, shown as brown arrows. */
+  /** The game's next moves after this board, shown as dashed arrows. */
   readonly next: readonly BoardMove[];
 }
 

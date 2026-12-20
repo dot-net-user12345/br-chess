@@ -24,6 +24,21 @@
 
   <span class="spacer"></span>
 
+  <!-- On every page: shows or hides the next-move arrows on every board. -->
+  <button
+    matIconButton
+    type="button"
+    class="next-moves-toggle"
+    aria-label="Next-move arrows"
+    [attr.aria-pressed]="nextMoves.shown()"
+    [matTooltip]="nextMoves.shown() ? 'Hide next-move arrows' : 'Show next-move arrows'"
+    (click)="nextMoves.toggle()"
+  >
+    <mat-icon fontSet="material-symbols-outlined">{{
+      nextMoves.shown() ? 'moving' : 'trending_flat'
+    }}</mat-icon>
+  </button>
+
   <button
     matIconButton
     type="button"

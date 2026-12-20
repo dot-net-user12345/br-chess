@@ -75,3 +75,4 @@ describe('upcomingMoves', () => {
     expect(upcomingMoves(line, 3)).toEqual([]);
   });
 });
+

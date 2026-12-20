@@ -91,7 +91,7 @@ interface PinnedBoard {
   readonly from: string | null;
   readonly to: string | null;
   readonly ply: number;
-  /** The line's next moves after this one, shown as brown arrows. */
+  /** The line's next moves after this one, shown as dashed arrows. */
   readonly next: readonly BoardMove[];
   /** `5… O-O` — the move itself; the group it sits in names the line. */
   readonly move: string;

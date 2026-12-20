@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { NEXT_MOVE_COLORS } from '../../core/board-assets';
+import { NextMovePreference } from '../../core/next-move-preference';
 import { ChessBoard } from './chess-board';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -92,7 +94,7 @@ describe('ChessBoard arrow numbers', () => {
 });
 
 describe('ChessBoard next moves', () => {
-  it('draws a brown arrow with a 1px dashed stem for each next move', () => {
+  it('draws a dashed arrow with a hollow head for each next move, green then teal', () => {
     const fixture = TestBed.createComponent(ChessBoard);
     fixture.componentRef.setInput('fen', START_FEN);
     fixture.componentRef.setInput('caption', 'Start');
@@ -104,14 +106,43 @@ describe('ChessBoard next moves', () => {
     const host = fixture.nativeElement as HTMLElement;
     const stems = host.querySelectorAll('.chess-board__next-move');
     expect(stems.length).toBe(2);
-    expect(stems[0].getAttribute('stroke-width')).toBe('1');
+    expect(stems[0].getAttribute('stroke-width')).toBe('3');
     expect(stems[0].getAttribute('stroke-dasharray')).toBe('4 3');
     expect(stems[0].getAttribute('vector-effect')).toBe('non-scaling-stroke');
+    const heads = host.querySelectorAll('.chess-board__next-move-head');
+    expect(heads[0].getAttribute('fill')).toBe('none');
+    // The next move green, the one after it teal.
+    expect(stems[0].getAttribute('stroke')).toBe(NEXT_MOVE_COLORS[0]);
+    expect(heads[0].getAttribute('stroke')).toBe(NEXT_MOVE_COLORS[0]);
+    expect(stems[1].getAttribute('stroke')).toBe(NEXT_MOVE_COLORS[1]);
+    expect(heads[1].getAttribute('stroke')).toBe(NEXT_MOVE_COLORS[1]);
+    expect(NEXT_MOVE_COLORS).toEqual(['#76d35d', '#169c8c']);
     expect(host.getAttribute('aria-label')).toBe('Start; next moves e2 to e4, then e7 to e5');
 
     fixture.componentRef.setInput('nextMoves', []);
     fixture.detectChanges();
     expect(host.querySelectorAll('.chess-board__next-move').length).toBe(0);
     expect(host.getAttribute('aria-label')).toBe('Start');
+  });
+});
+
+describe('ChessBoard next moves, turned off app-wide', () => {
+  it('draws none while the header toggle has them off', () => {
+    localStorage.removeItem('br-chess-next-move-arrows');
+    const fixture = TestBed.createComponent(ChessBoard);
+    fixture.componentRef.setInput('fen', START_FEN);
+    fixture.componentRef.setInput('caption', 'Start');
+    fixture.componentRef.setInput('nextMoves', [{ from: 'e2', to: 'e4' }]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.chess-board__next-move').length).toBe(1);
+
+    TestBed.inject(NextMovePreference).toggle();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.chess-board__next-move').length).toBe(0);
+    expect(host.getAttribute('aria-label')).toBe('Start');
+    TestBed.tick();
+    expect(localStorage.getItem('br-chess-next-move-arrows')).toBe('off');
+    localStorage.removeItem('br-chess-next-move-arrows');
   });
 });

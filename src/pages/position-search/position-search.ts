@@ -56,7 +56,7 @@ interface ResultTile {
   readonly fen: string;
   readonly from: string | null;
   readonly to: string | null;
-  /** The line's next moves after this one, shown as brown arrows. */
+  /** The line's next moves after this one, shown as dashed arrows. */
   readonly next: readonly BoardMove[];
   /** The user's colored squares and arrows for this move, if any. */
   readonly drawing: BoardDrawing | null;

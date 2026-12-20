@@ -43,7 +43,7 @@ interface NoteMove {
   /** Null when its file, line or move has since been deleted. */
   readonly line: SearchLine | null;
   readonly position: GamePosition | null;
-  /** The line's next moves after this one, shown as brown arrows. */
+  /** The line's next moves after this one, shown as dashed arrows. */
   readonly next: readonly BoardMove[];
   readonly caption: string;
 }

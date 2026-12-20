@@ -32,7 +32,7 @@ interface FoundMove {
   readonly fen: string;
   readonly from: string | null;
   readonly to: string | null;
-  /** The line's next moves after this one, shown as brown arrows. */
+  /** The line's next moves after this one, shown as dashed arrows. */
   readonly next: readonly BoardMove[];
   readonly caption: string;
   readonly title: string;

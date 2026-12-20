@@ -581,7 +581,7 @@ export class BoardDialog {
   );
   protected readonly orientation = signal<BoardOrientation>(this.data.orientation ?? 'white');
   protected readonly current = computed(() => this.data.tiles[this.index()]);
-  /** The line's next moves after the current board, shown as brown arrows. */
+  /** The line's next moves after the current board, shown as dashed arrows. */
   protected readonly nextMoves = computed(() => upcomingMoves(this.data.tiles, this.index()));
   protected readonly hasPrev = computed(() => this.index() > 0);
   protected readonly hasNext = computed(() => this.index() < this.data.tiles.length - 1);
