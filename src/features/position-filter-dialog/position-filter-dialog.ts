@@ -122,8 +122,8 @@ export class PositionFilterDialog {
   /** The side a typed piece belongs to; letters are read without regard to case. */
   protected readonly typingColor = signal<'white' | 'black'>('white');
   /**
-   * The square last selected on the board, which a typed letter also goes on;
-   * null when none is, or once a palette piece has been picked since.
+   * The square last selected on the board, which Delete empties and the arrow
+   * keys move from; null when none is.
    */
   protected readonly target = signal<string | null>(null);
 
@@ -173,12 +173,8 @@ export class PositionFilterDialog {
     return `${name[0].toUpperCase()}${name.slice(1)}`;
   }
 
-  /**
-   * Picks a palette piece for the next square, or puts it back when picked
-   * already. A letter typed afterwards no longer lands on the last square.
-   */
+  /** Picks a palette piece for the next square, or puts it back when picked already. */
   protected choose(piece: PatternMark): void {
-    this.target.set(null);
     this.selected.update((current) => (current === piece ? null : piece));
   }
 
@@ -196,7 +192,7 @@ export class PositionFilterDialog {
   /**
    * A selected square takes the picked piece, or gives it back when it already
    * holds it. With no piece picked, it is emptied. Either way it becomes the
-   * square the next typed letter goes on.
+   * square Delete empties and the arrow keys move from.
    */
   protected activate(square: string): void {
     this.target.set(square);
@@ -294,9 +290,9 @@ export class PositionFilterDialog {
 
   /**
    * A piece's letter (either case) picks that piece, in the chosen color, as if
-   * from the palette; X picks the empty-square mark. The square last selected
-   * takes it too, so a square can be selected first and its piece typed after.
-   * Delete or Backspace empties that square, and, while a square has focus,
+   * from the palette; X picks the empty-square mark. Only the next square
+   * selected takes it: the square already selected keeps what it has.
+   * Delete or Backspace empties the selected square, and, while a square has focus,
    * the arrow keys move it (elsewhere they're left to the radio buttons).
    */
   protected onKeydown(event: KeyboardEvent): void {
@@ -315,9 +311,6 @@ export class PositionFilterDialog {
           : (piece.toLowerCase() as PieceCode);
       event.preventDefault();
       this.selected.set(mark);
-      if (square) {
-        this.place(square, mark);
-      }
     } else if (square && (event.key === 'Delete' || event.key === 'Backspace')) {
       event.preventDefault();
       this.place(square, null);
