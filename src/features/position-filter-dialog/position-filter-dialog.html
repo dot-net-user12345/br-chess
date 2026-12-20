@@ -118,6 +118,10 @@
     <mat-icon>layers_clear</mat-icon>
     Clear board
   </button>
+  <button matButton type="button" (click)="fromPgn()">
+    <mat-icon>description</mat-icon>
+    From PGN
+  </button>
   <span class="filter__spacer"></span>
   <button matButton type="button" mat-dialog-close>Cancel</button>
   <button matButton="filled" type="button" (click)="apply()">{{ setup ? 'Done' : 'Apply' }}</button>

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { of } from 'rxjs';
 import { PieceCode } from '../../core/chess-models';
 import { PositionPattern } from '../../core/position-pattern';
 import { PositionFilterDialog, PositionFilterDialogData } from './position-filter-dialog';
@@ -24,6 +25,7 @@ describe('PositionFilterDialog', () => {
       activate(square: string): void;
       clear(): void;
       apply(): void;
+      fromPgn(): void;
       summary(): string;
     };
     const square = (name: string) =>
@@ -106,5 +108,25 @@ describe('PositionFilterDialog', () => {
     type('Delete');
     dialog.apply();
     expect(close).toHaveBeenCalledWith({ c3: 'N', c4: 'x' });
+  });
+
+  it('puts the position after a PGN on the board, or leaves the board on Cancel', () => {
+    const { fixture, dialog, close } = setup({ d4: 'x' });
+    // What the PGN dialog closes with; undefined is Cancel.
+    let pgnResult: string | undefined;
+    vi.spyOn(fixture.debugElement.injector.get(MatDialog), 'open').mockImplementation(
+      () => ({ afterClosed: () => of(pgnResult) }) as unknown as MatDialogRef<unknown>,
+    );
+    dialog.fromPgn();
+    expect(dialog.summary()).toContain('d4');
+
+    pgnResult = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+    dialog.fromPgn();
+    dialog.apply();
+    const pattern = close.mock.calls[0][0] as PositionPattern;
+    expect(Object.keys(pattern)).toHaveLength(32);
+    expect(pattern['e4']).toBe('P');
+    expect(pattern['e5']).toBe('p');
+    expect(pattern['d4']).toBeUndefined();
   });
 });

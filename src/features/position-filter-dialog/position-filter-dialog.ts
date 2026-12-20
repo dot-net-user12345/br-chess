@@ -9,11 +9,16 @@ import {
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatRadioModule } from '@angular/material/radio';
 import { pieceAssetPath } from '../../core/board-assets';
-import { FILES, pieceName } from '../../core/board-position';
+import { FILES, pieceName, placements } from '../../core/board-position';
 import { BoardOrientation, PieceCode } from '../../core/chess-models';
 import {
   describePattern,
@@ -21,6 +26,7 @@ import {
   PatternMark,
   PositionPattern,
 } from '../../core/position-pattern';
+import { PgnPositionDialog } from './pgn-position-dialog';
 
 /** What the dialog opens with: the pattern in force, and the side to view from. */
 export interface PositionFilterDialogData {
@@ -99,6 +105,7 @@ export class PositionFilterDialog {
   private readonly dialogRef = inject(MatDialogRef<PositionFilterDialog, PositionPattern>);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly dialog = inject(MatDialog);
 
   /** Setting up a board to keep, rather than building a filter. */
   protected readonly setup = this.data.mode === 'setup';
@@ -352,6 +359,25 @@ export class PositionFilterDialog {
 
   protected apply(): void {
     this.dialogRef.close(this.pattern());
+  }
+
+  /**
+   * Asks for a PGN, and on Apply puts the position after its last move on the
+   * board in place of what's there. Cancel leaves the board as it was.
+   */
+  protected fromPgn(): void {
+    this.dialog
+      .open<PgnPositionDialog, undefined, string>(PgnPositionDialog, {
+        width: '36rem',
+        maxWidth: '95vw',
+      })
+      .afterClosed()
+      .subscribe((fen) => {
+        if (fen) {
+          this.pattern.set(Object.fromEntries(placements(fen)) as PositionPattern);
+          this.target.set(null);
+        }
+      });
   }
 
   private place(square: string, piece: PatternMark | null): void {
