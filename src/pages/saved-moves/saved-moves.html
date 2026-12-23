@@ -1,0 +1,71 @@
+<div class="saved">
+  <div class="saved__bar">
+    <h1 class="saved__title">Saved moves</h1>
+    <form class="saved__form" (submit)="$event.preventDefault(); add()">
+      <mat-form-field class="saved__pgn" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>PGN</mat-label>
+        <input
+          matInput
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          [formControl]="pgnControl"
+          aria-describedby="saved-help"
+          [attr.aria-invalid]="error() ? true : null"
+          [attr.aria-errormessage]="error() ? 'saved-error' : null"
+          (input)="clearError()"
+        />
+      </mat-form-field>
+      <button matButton="filled" type="submit">
+        <mat-icon>add</mat-icon>
+        Add
+      </button>
+    </form>
+  </div>
+
+  <p id="saved-help" class="saved__help">
+    Enter the moves of a line in your files to add the board after the last of them.
+  </p>
+  @if (error(); as error) {
+    <p id="saved-error" class="saved__error" role="alert">{{ error }}</p>
+  }
+  <p class="saved__announcement" aria-live="polite">{{ announcement() }}</p>
+
+  @if (moves().length > 0) {
+    <ul class="saved__grid" aria-label="Saved moves">
+      @for (move of moves(); track move.saved.key) {
+        <li class="saved__tile">
+          <button
+            type="button"
+            class="saved__button"
+            [attr.aria-label]="'View ' + move.ariaLabel + ' with its line'"
+            (click)="open(move.saved)"
+          >
+            <app-chess-board
+              [fen]="move.saved.position.fen"
+              [caption]="move.ariaLabel"
+              [from]="move.saved.position.from"
+              [to]="move.saved.position.to"
+              [nextMoves]="move.next"
+              [drawing]="move.drawing"
+              [orientation]="move.saved.line.orientation"
+            />
+            <span class="saved__caption">{{ move.caption }}</span>
+            <span class="saved__path">{{ move.saved.line.title }}</span>
+          </button>
+          <button
+            matIconButton
+            type="button"
+            class="saved__remove"
+            [attr.aria-label]="'Remove ' + move.ariaLabel + ' from this page'"
+            (click)="remove(move.saved, move.ariaLabel)"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="saved__help">No moves saved yet.</p>
+  }
+</div>

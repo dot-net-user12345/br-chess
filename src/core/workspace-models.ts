@@ -64,6 +64,12 @@ export interface PgnEntry {
   readonly boardImageUrls?: readonly string[];
   /** Notes and images for this line's middle game. Absent until the user adds one. */
   readonly middleGamePlan?: MiddleGamePlan;
+  /**
+   * Moves of this line shown on the Saved moves page, keyed by ply, each with
+   * when it was added (milliseconds since 1970), which orders the page.
+   * Absent until a move is added.
+   */
+  readonly savedMoves?: Readonly<Record<number, number>>;
 }
 
 /** A user-uploaded image attached to a pgn-grid file. */

@@ -27,6 +27,11 @@ export const routes: Routes = [
     title: 'Position search',
   },
   {
+    path: 'saved',
+    loadComponent: () => import('../pages/saved-moves/saved-moves').then((m) => m.SavedMoves),
+    title: 'Saved moves',
+  },
+  {
     path: 'privacy',
     loadComponent: () => import('../pages/privacy/privacy').then((m) => m.PrivacyPolicy),
     title: 'Privacy Policy',

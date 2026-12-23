@@ -607,6 +607,7 @@ export class WorkspaceStore {
             ...(entry.moveImages !== undefined ? { moveImages: entry.moveImages } : {}),
             ...(entry.drawings !== undefined ? { drawings: entry.drawings } : {}),
             ...(entry.middleGamePlan !== undefined ? { middleGamePlan: entry.middleGamePlan } : {}),
+            ...(entry.savedMoves !== undefined ? { savedMoves: entry.savedMoves } : {}),
           };
         }
         const reference = parsed[comparisonIndex(index, parsed.length)];

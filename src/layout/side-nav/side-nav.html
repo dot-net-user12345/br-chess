@@ -48,4 +48,16 @@
     <mat-icon matListItemIcon fontSet="material-symbols-outlined">grid_on</mat-icon>
     <span matListItemTitle>Position search</span>
   </a>
+  <a
+    mat-list-item
+    routerLink="/saved"
+    routerLinkActive
+    #savedLink="routerLinkActive"
+    [activated]="savedLink.isActive"
+    [attr.aria-current]="savedLink.isActive ? 'page' : null"
+    (click)="navigate.emit()"
+  >
+    <mat-icon matListItemIcon fontSet="material-symbols-outlined">bookmarks</mat-icon>
+    <span matListItemTitle>Saved moves</span>
+  </a>
 </mat-nav-list>

@@ -1,0 +1,115 @@
+@use '@angular/material' as mat;
+
+.saved {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  &__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    padding: 0.5rem 1rem;
+  }
+
+  &__title {
+    margin: 0;
+    font: var(--mat-sys-headline-small);
+  }
+
+  &__form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  &__pgn {
+    @include mat.form-field-density(-4);
+    flex: 0 1 24rem;
+    min-width: 14rem;
+  }
+
+  &__help,
+  &__error {
+    margin: 0;
+    padding: 0 1rem;
+    font: var(--mat-sys-body-medium);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &__error {
+    color: var(--mat-sys-error);
+  }
+
+  // Announced, but out of sight.
+  &__announcement {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  // As many boards to a row as the page has room for.
+  &__grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0 1rem;
+    list-style: none;
+  }
+
+  // The remove button sits over the board's top corner.
+  &__tile {
+    position: relative;
+    flex: 0 0 11rem;
+  }
+
+  &__button {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+    padding: 0.25rem;
+    border: 1px solid transparent;
+    border-radius: var(--mat-sys-corner-small);
+    background: none;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--mat-sys-outline);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--mat-sys-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  &__remove {
+    position: absolute;
+    top: -0.5rem;
+    right: -0.5rem;
+    background: var(--mat-sys-surface-container-high);
+    box-shadow: var(--mat-sys-level1);
+  }
+
+  &__caption {
+    font: var(--mat-sys-label-large);
+    text-align: center;
+  }
+
+  &__path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--mat-sys-label-small);
+    color: var(--mat-sys-on-surface-variant);
+    text-align: center;
+  }
+}
